@@ -83,6 +83,8 @@ autostart entries, and shortcuts. Other files stay on disk. Displays default to
 their preferred mode at scale 1. Custom monitor layouts and window rules can be
 added to the installed Lua profile.
 Existing XDPH settings such as forced shared-memory capture are preserved.
+Portal chooser windows and application windows marked modal open floating
+and centered.
 
 The profile uses the macOS 2.0.1 Xcursor theme at 24 px. Setup reuses an
 existing copy at `~/.icons/macOS` or downloads and verifies the pinned release

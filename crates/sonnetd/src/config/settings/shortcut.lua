@@ -47,3 +47,17 @@ hl.layer_rule({ match = { namespace = "^sonnet-widgets$" }, no_anim = true, blur
 hl.layer_rule({ match = { namespace = "^sonnet-desktop-visualizer$" }, order = -1, no_anim = true, blur = false })
 
 hl.layer_rule({ match = { namespace = "^sonnet-onboarding$" }, no_anim = true, blur = false })
+
+hl.window_rule({
+    name = "sonnet-modal-dialogs",
+    match = { modal = true },
+    float = true,
+    center = true,
+})
+
+hl.window_rule({
+    name = "sonnet-portal-dialogs",
+    match = { initial_class = "^(xdg-desktop-portal-(gtk|kde|lxqt)|org[.]kde[.]xdg-desktop-portal-kde)$" },
+    float = true,
+    center = true,
+})
