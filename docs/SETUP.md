@@ -79,8 +79,9 @@ The installer validates the profile and saves the originals before updating
 `hyprland.lua`, `xdph.conf`, and `config/sonnet-generated.lua`. It uses
 `$XDG_CONFIG_HOME/hypr` (default `~/.config/hypr`), where XDPH also looks for
 its configuration. The new profile supersedes the old compositor entrypoint, its modules,
-autostart entries, and shortcuts. Other files stay on disk. Custom monitor
-layouts and window rules can be added to the installed Lua profile.
+autostart entries, and shortcuts. Other files stay on disk. Displays default to
+their preferred mode at scale 1. Custom monitor layouts and window rules can be
+added to the installed Lua profile.
 Existing XDPH settings such as forced shared-memory capture are preserved.
 
 The profile uses the macOS 2.0.1 Xcursor theme at 24 px. Setup reuses an

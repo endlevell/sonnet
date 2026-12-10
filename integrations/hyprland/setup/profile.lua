@@ -1,5 +1,5 @@
 -- Sonnet's desktop integration for native Lua Hyprland.
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 hl.config({
     cursor = { enable_hyprcursor = false },
     misc = { allow_session_lock_restore = true },
