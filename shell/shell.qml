@@ -15,6 +15,7 @@ import "ui/recorder"
 import "ui/desktop"
 import "ui/dock"
 import "ui/widgets"
+import "ui/onboarding"
 
 ShellRoot {
     id: shell
@@ -25,14 +26,31 @@ ShellRoot {
         ?? Quickshell.screens[0] ?? null
     readonly property PanelWindow islandWindow: islandWindows.instances[0] ?? null
     readonly property DynamicIsland islandItem: islandWindow?.pill ?? null
+    Onboarding {
+        id: onboarding
+        ready: Daemon.connected && Theme.ready && !!Daemon.islandState && !!shell.islandScreen
+        blocked: sessionLock.active
+        islandScreen: shell.islandScreen
+        onIslandFrameRequested: shell.islandItem?.Window.window?.update()
+        onOpening: {
+            shell.settingsOpen = false;
+            pickLayer.active = false;
+            if (Daemon.picker) Daemon.call("picker", "cancel", [Daemon.picker.id]);
+            if (Daemon.dockExpanded) Daemon.call("dock", "collapse", []);
+        }
+    }
+    Connections {
+        target: onboarding.awaitingIslandFrame ? (shell.islandItem?.Window.window ?? null) : null
+        function onFrameSwapped(): void { onboarding.islandFramePresented(); }
+    }
     DesktopVisualizer {
-        available: Daemon.connected && Theme.ready && !sessionLock.active
+        available: Daemon.connected && Theme.ready && !sessionLock.active && !onboarding.intro
         islandScreen: shell.islandScreen
     }
     WidgetDesktop {
         id: widgetDesktop
         libraryOutput: shell.islandScreen?.name ?? ""
-        available: Daemon.connected && Theme.ready && !sessionLock.active
+        available: Daemon.connected && Theme.ready && !sessionLock.active && !onboarding.intro
         editing: available && Daemon.islandState === "widgets"
         inputSuspended: capture.selecting
     }
@@ -46,7 +64,7 @@ ShellRoot {
         }
     }
     Variants {
-        model: Daemon.connected && Theme.ready && !sessionLock.active
+        model: Daemon.connected && Theme.ready && !sessionLock.active && !onboarding.intro
             && Settings.value("dock.enabled", true) && shell.dockScreen ? [shell.dockScreen] : []
         delegate: DockWindow {
             required property ShellScreen modelData
@@ -79,7 +97,7 @@ ShellRoot {
         target: Daemon
         function onIslandStateChanged(): void {
             if (Daemon.islandState === "overview") {
-                if (sessionLock.active) {
+                if (sessionLock.active || onboarding.active) {
                     Daemon.call("overview", "close", []);
                     return;
                 }
@@ -93,11 +111,11 @@ ShellRoot {
     WorkspaceFeedback {
         id: workspaceGlance
         enabled: Settings.value("island.workspaceIndicator", true)
-            && !!islandWindow?.visible && !sessionLock.active && !capture.selecting && !capture.pending
+            && !!islandWindow?.visible && !sessionLock.active && !onboarding.active && !capture.selecting && !capture.pending
             && (islandItem?.mode === "compact" || islandItem?.mode === "workspaces" || islandItem?.mode === "media-glance")
     }
     readonly property double visibleNotificationId: Daemon.notification && shell.islandScreen
-        && !sessionLock.active && !capture.selecting && !capture.pending && Settings.value("notification.banners", true)
+        && !sessionLock.active && !onboarding.active && !capture.selecting && !capture.pending && Settings.value("notification.banners", true)
         && (Settings.value("notification.presentation", "island") === "standalone"
             || (islandWindow?.visible && islandItem?.mode === "notification"))
         ? Daemon.notification.id : 0
@@ -145,6 +163,7 @@ ShellRoot {
                 width: island.width,
                 height: island.height,
                 radius: island.currentRadius,
+                topRadius: Tokens.islandNotch ? 0 : island.currentRadius,
                 color: island.currentColor,
                 compact: island.mode === "compact" && island.shapeMode === "compact"
             };
@@ -154,7 +173,7 @@ ShellRoot {
     RecorderController {
         id: recorder
         screenName: shell.islandScreen?.name ?? ""
-        blocked: sessionLock.active || !shell.islandScreen
+        blocked: sessionLock.active || onboarding.active || !shell.islandScreen
     }
 
     Loader {
@@ -174,7 +193,7 @@ ShellRoot {
 
     DesktopOverlays {
         screen: shell.islandScreen
-        blocked: sessionLock.active || capture.selecting || capture.pending
+        blocked: sessionLock.active || onboarding.active || capture.selecting || capture.pending
     }
 
     GlobalShortcut {
@@ -212,7 +231,7 @@ ShellRoot {
     readonly property bool settingsScreenAvailable: Quickshell.screens.some(screen => screen === settingsScreen)
     onSettingsScreenAvailableChanged: { if (!settingsScreenAvailable) settingsOpen = false; }
     function toggleSettings(): void {
-        if (sessionLock.active || capture.selecting) return;
+        if (sessionLock.active || onboarding.active || capture.selecting) return;
         if (settingsOpen) {
             settingsOpen = false;
             return;
@@ -234,7 +253,7 @@ ShellRoot {
         function onEventReceived(name: string, data: var): void {
             if (name === "settings.toggle") shell.toggleSettings();
             else if (name === "picker.changed" && data) {
-                if (sessionLock.active) Daemon.call("picker", "cancel", [data.id]);
+                if (sessionLock.active || onboarding.active) Daemon.call("picker", "cancel", [data.id]);
                 else {
                     shell.settingsOpen = false;
                     pickLayer.active = false;
@@ -246,7 +265,7 @@ ShellRoot {
         id: settingsLayer
         property bool retained: false
         active: (shell.settingsOpen || retained) && shell.settingsScreenAvailable
-            && !sessionLock.active && !capture.selecting && Daemon.connected
+            && !sessionLock.active && !onboarding.active && !capture.selecting && Daemon.connected
         onLoaded: retained = true
         onActiveChanged: { if (!active) retained = false; }
         sourceComponent: SettingsWindow {
@@ -259,6 +278,8 @@ ShellRoot {
                 if (action === "wallpaper.choose") {
                     shell.settingsOpen = false;
                     Daemon.call("wallpaper", "toggle", []);
+                } else if (action === "system.onboarding") {
+                    Daemon.call("onboarding", "start", []);
                 } else if (action === "system.openConfig") {
                     if (Settings.schema.directory)
                         Quickshell.execDetached(["xdg-open", Settings.schema.directory]);
@@ -276,7 +297,7 @@ ShellRoot {
     CaptureSession {
         id: capture
         open: Daemon.islandState === "screenshot"
-        blocked: sessionLock.active
+        blocked: sessionLock.active || onboarding.active
         islandMapped: shell.islandWindow?.backingWindowVisible ?? false
         onCompactFrameRequested: {
             pickLayer.active = false;
@@ -335,9 +356,9 @@ ShellRoot {
         }
         function onWallpaperPicked(): void {
             const island = shell.islandItem;
-            if (sessionLock.active || capture.open || !shell.islandWindow?.visible || !island) return;
+            if (sessionLock.active || onboarding.active || capture.open || !shell.islandWindow?.visible || !island) return;
             pickLayer.active = true;
-            shell.pickMotion.play(island.width, island.height);
+            shell.pickMotion.play(island.width, island.height, Daemon.wallpaper.applying && !Daemon.wallpaper.error);
         }
         function onConnectedChanged(): void {
             if (!Daemon.connected) {
@@ -369,6 +390,7 @@ ShellRoot {
             WallpaperPickMotion {
                 id: gesture
                 anchors.fill: parent
+                onCheckAppeared: if (!sessionLock.active) shell.playSound("wallpaper_applied.mp3", "10ms")
                 onFinished: pickLayer.active = false
             }
         }
@@ -418,7 +440,7 @@ ShellRoot {
             required property ShellScreen modelData
             property alias pill: island
             screen: modelData
-            visible: Daemon.islandState !== "hidden"
+            visible: onboarding.intro || Daemon.islandState !== "hidden"
             anchors.top: true
             margins.top: Tokens.islandTopGap - Tokens.windowPadding
             readonly property real overviewWidth: Math.min(Tokens.overviewMaxWidth, screen.width * Tokens.overviewScreenFraction)
@@ -437,14 +459,15 @@ ShellRoot {
             WlrLayershell.layer: shell.raiseIsland || island.overviewTransition || widgetDesktop.editing
                 ? WlrLayer.Overlay : WlrLayer.Top
             WlrLayershell.namespace: "sonnet-island"
-            WlrLayershell.keyboardFocus: capture.selecting ? WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: capture.selecting || onboarding.modal ? WlrKeyboardFocus.None
                 : island.interactivePane && !widgetDesktop.editing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
-            mask: Region { item: !capture.selecting && !capture.pending && island.opacity > 0.5 ? island : null; radius: island.currentRadius }
+            mask: Region { item: !onboarding.modal && !capture.selecting && !capture.pending && island.opacity > 0.5 ? island : null; radius: island.currentRadius }
             DynamicIsland {
                 id: island
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Tokens.windowPadding
-                opacity: sessionLock.hideIsland ? 0
+                onboardingCompact: onboarding.modal
+                opacity: sessionLock.hideIsland || onboarding.hideIsland ? 0
                     : pickLayer.item?.backingWindowVisible ? shell.pickMotion.sourceOpacity : 1
                 wallpaperPickActive: shell.pickMotion?.active ?? false
                 wallpaperPickHidesContent: shell.pickMotion?.sourceContentHidden ?? false
@@ -486,7 +509,7 @@ ShellRoot {
                 controlSnapshot: Daemon.control
                 weatherSnapshot: Daemon.glance?.weather ?? ({})
                 mediaGlanceEnabled: islandSurface.visible
-                notificationSnapshot: Settings.value("notification.banners", true)
+                notificationSnapshot: !onboarding.active && Settings.value("notification.banners", true)
                     && Settings.value("notification.presentation", "island") === "island" ? Daemon.notification : null
                 screenshot: capture.open && !capture.direct
                 captureFrame: capture.compactFrame

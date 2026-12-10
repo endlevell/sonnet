@@ -49,6 +49,17 @@ impl WallpaperService {
     pub fn get(&self) -> WallpaperSnapshot {
         self.snapshot.borrow().clone()
     }
+    pub fn current_url(&self) -> Option<String> {
+        let mut saved = String::new();
+        fs::File::open(&self.saved)
+            .ok()?
+            .take(4097)
+            .read_to_string(&mut saved)
+            .ok()?;
+        let path = saved.trim_end();
+        (saved.len() <= 4096 && Path::new(path).is_absolute())
+            .then(|| super::wallpaper_catalog::file_url(path))
+    }
     pub fn toggle(&self) {
         self.island
             .set(if self.island.get() == IslandState::Wallpaper {

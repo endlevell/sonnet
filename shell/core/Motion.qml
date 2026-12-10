@@ -3,6 +3,41 @@ import QtQuick
 import Quickshell
 
 QtObject {
+    readonly property QtObject onboarding: QtObject {
+        readonly property real appear: Settings.value("motion.onboarding.appear", 2000)
+        readonly property real glance: Settings.value("motion.onboarding.glance", 420)
+        readonly property real hold: Settings.value("motion.onboarding.hold", 420)
+        readonly property real blink: Settings.value("motion.onboarding.blink", 105)
+        readonly property real smile: Settings.value("motion.onboarding.smile", 490)
+        readonly property real smileHold: Settings.value("motion.onboarding.smileHold", 630)
+        readonly property real rise: Settings.value("motion.onboarding.rise", 1200)
+        readonly property real reveal: Settings.value("motion.onboarding.reveal", 1800)
+        readonly property real echoDelay: Settings.value("motion.onboarding.echoDelay", 150)
+        readonly property real cardIn: Settings.value("motion.onboarding.cardIn", 420)
+        readonly property real cardOut: Settings.value("motion.onboarding.cardOut", 260)
+        readonly property real step: Settings.value("motion.onboarding.step", 260)
+        readonly property real breathe: Settings.value("motion.onboarding.breathe", 1700)
+        readonly property real idleBlink: Settings.value("motion.onboarding.idleBlink", 4800)
+        readonly property real diameter: Settings.value("motion.onboarding.diameter", 160)
+        readonly property real gaze: Settings.value("motion.onboarding.gaze", 8)
+        readonly property real smileDepth: Settings.value("motion.onboarding.smileDepth", 10)
+        readonly property real bodyGlow: Settings.value("motion.onboarding.bodyGlow", 0.19)
+        readonly property real breatheAmount: Settings.value("motion.onboarding.breatheAmount", 0.015)
+        readonly property real ringWidth: Settings.value("motion.onboarding.ringWidth", 2.5)
+        readonly property real feather: Settings.value("motion.onboarding.feather", 40)
+        readonly property real ringGlow: Settings.value("motion.onboarding.ringGlow", 13)
+        readonly property real scrim: Settings.value("motion.onboarding.scrim", 0.18)
+        readonly property real cardTravel: Settings.value("motion.onboarding.cardTravel", 14)
+        readonly property real stepTravel: Settings.value("motion.onboarding.stepTravel", 18)
+        readonly property real startScale: Settings.value("motion.onboarding.startScale", 0.9)
+        readonly property real cardScale: Settings.value("motion.onboarding.cardScale", 0.96)
+        readonly property real anticipation: Settings.value("motion.onboarding.anticipation", 0.055)
+        readonly property real stretch: Settings.value("motion.onboarding.stretch", 0.09)
+        readonly property real eyeSquint: Settings.value("motion.onboarding.eyeSquint", 0.15)
+        readonly property real rimLight: Settings.value("motion.onboarding.rimLight", 0.3)
+        readonly property real echoStrength: Settings.value("motion.onboarding.echoStrength", 0.32)
+    }
+
     readonly property QtObject dock: QtObject {
         readonly property real swingMaxAngle: Settings.value("motion.dock.swingMaxAngle", 18)
         readonly property real swingStiffness: Settings.value("motion.dock.swingStiffness", 5)

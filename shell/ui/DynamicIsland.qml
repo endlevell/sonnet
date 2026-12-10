@@ -87,11 +87,12 @@ T.Control {
     property bool mediaGlanceEnabled: true
     readonly property MprisPlayer playingPlayer: Mpris.players.values.find(entry => entry.isPlaying) ?? null
     readonly property real mediaGlanceWidth: Math.min(widthLimit, Tokens.mediaGlanceWidth)
-    readonly property string mode: captureFrame ? "compact" : widgets ? "widgets" : overview ? "overview" : picker ? "picker" : powerMenu ? "power-menu" : controlCenter ? "control-center"
+    property bool onboardingCompact: false
+    readonly property string mode: onboardingCompact || captureFrame ? "compact" : widgets ? "widgets" : overview ? "overview" : picker ? "picker" : powerMenu ? "power-menu" : controlCenter ? "control-center"
         : desktopTools ? "desktop" : wallpaper ? "wallpaper" : clipboard ? "clipboard" : screenshot ? "screenshot" : launchFeedback ? "launch-progress" : launcher ? "launcher"
         : notificationSnapshot ? "notification" : workspaceFeedback ? "workspaces"
         : mediaGlanceEnabled && playingPlayer && !wallpaperPickActive ? "media-glance" : "compact"
-    readonly property bool interactivePane: mode === "launcher" || wallpaper || controlCenter || powerMenu || screenshot || clipboard || desktopTools || picker || overview || widgets
+    readonly property bool interactivePane: !onboardingCompact && (mode === "launcher" || wallpaper || controlCenter || powerMenu || screenshot || clipboard || desktopTools || picker || overview || widgets)
     readonly property alias currentRadius: body.radius
     readonly property bool shapeMoving: widthSpring.moving || heightSpring.moving || radiusSpring.moving
     readonly property bool transitioning: shapeMoving || retract.running

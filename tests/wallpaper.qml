@@ -32,7 +32,7 @@ ShellRoot {
             retarget = null;
             strokeAtRise = 0;
             scaleAtHandoff = Qt.point(0, 0);
-            gesture.play(island.width, island.height);
+            gesture.play(island.width, island.height, false);
             if (interrupted) retarget = { before, after: gesture.centerY };
         }
     }

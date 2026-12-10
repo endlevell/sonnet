@@ -11,9 +11,9 @@ use crate::{
         builtin::{
             CaptureHandler, ClipboardHandler, ControlHandler, DaemonHandler, DockHandler,
             FocusHandler, IslandHandler, LauncherHandler, LockHandler, LyricsHandler,
-            MediaQueueHandler, MotionHandler, NotificationHandler, OverviewHandler, PickerHandler,
-            PowerHandler, RecorderHandler, SettingsHandler, ThemeHandler, VisualizerHandler,
-            WallpaperHandler,
+            MediaQueueHandler, MotionHandler, NotificationHandler, OnboardingHandler,
+            OverviewHandler, PickerHandler, PowerHandler, RecorderHandler, SettingsHandler,
+            ThemeHandler, VisualizerHandler, WallpaperHandler,
         },
     },
     lua::{LuaRuntime, ScriptRunner},
@@ -146,6 +146,10 @@ impl Daemon {
         router.register(
             "visualizer",
             Rc::new(VisualizerHandler::new(settings.clone())),
+        )?;
+        router.register(
+            "onboarding",
+            Rc::new(OnboardingHandler::new(settings.clone(), bus.clone())),
         )?;
         let motion = Rc::new(MotionService::new(settings.clone()));
         router.register("motion", Rc::new(MotionHandler::new(motion.clone())))?;

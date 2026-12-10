@@ -433,3 +433,14 @@ and supported actions. `settings.keybind-edit [request]` accepts a `save`,
 `original` shortcut. A save also supplies `chord`, `action`, `argument`,
 and `description`. A true reply means the change is queued. The
 `settings.hyprland` event reports the result after validation and reload.
+
+### Onboarding
+
+`onboarding.start()` publishes `onboarding.requested` with `true` to replay
+the intro in the shell. `onboarding.skip()` sets `onboarding.completed` and
+publishes the same event with `false` to dismiss the overlay. Both return
+`null`. The renderer uses `onboarding.first-run()` once after connecting to
+claim a fresh settings file, and `onboarding.complete()` to persist completion.
+
+`wallpaper.current()` returns the current saved wallpaper's local file URL,
+or `null` when there is no saved selection. It does not open the picker.

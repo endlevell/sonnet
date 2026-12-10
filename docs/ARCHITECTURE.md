@@ -581,3 +581,16 @@ Optional auto-hide uses the same shape springs and a one-shot pointer-exit delay
 its pin if present and saves its ID in `dock.hidden`. This keeps the app
 out of the running row across restarts. Pinning it again clears the saved
 removal.
+
+## First-run onboarding
+
+The settings store atomically claims a missing settings file before QML
+can open the intro. Existing files gain a completed marker while preserving
+other keys. The onboarding renderer mounts one fixed Overlay surface per
+output and releases them on dismissal. A shared stage progress drives the
+character's flight and a single signed-distance reveal on the island's
+output. The real island stays mapped for geometry. The shader is prepared
+behind the blackout during landing, and the landed silhouette fades over
+the real island as the reveal begins. The setup controls write through Settings, and the
+shortcut sheet queries the same live Hyprland bindings as the Keybinds page.
+See [onboarding and motion tuning](ONBOARDING.md).

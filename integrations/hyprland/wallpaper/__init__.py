@@ -1,15 +1,11 @@
 import os
 from pathlib import Path
-import random
 import subprocess
 import sys
 
 from common import (DesktopError, OwnedProcesses, Paths, atomic_write,
                     locked, menu, need, run)
 from theme import desktop_palette, extract_palette, render_theme
-
-
-TRANSITIONS = ('wipe', 'center', 'left', 'top', 'right', 'bottom', 'grow', 'outer')
 
 
 def saved_image(paths):
@@ -30,14 +26,7 @@ def saved_image(paths):
 def transition_args(animate):
     if not animate:
         return ['--transition-type', 'none']
-    kind = random.choice(TRANSITIONS)
-    args = ['--transition-type', kind, '--transition-fps', '60', '--transition-duration', '1.6']
-    if kind == 'wipe':
-        args += ['--transition-angle', str(random.randrange(360))]
-    elif kind in ('grow', 'outer'):
-        x, y = random.uniform(0.1, 0.9), random.uniform(0.1, 0.9)
-        args += ['--transition-pos', f'{x:.3f},{y:.3f}']
-    return args
+    return ['--transition-type', 'center', '--transition-fps', '60', '--transition-duration', '1.6']
 
 
 def background(paths, owned, image, *, animate=False):

@@ -106,7 +106,7 @@ impl WallpaperCatalog {
         Ok(path)
     }
 }
-fn file_url(path: &str) -> String {
+pub(super) fn file_url(path: &str) -> String {
     use std::fmt::Write;
     let mut url = String::from("file://");
     for byte in path.bytes() {

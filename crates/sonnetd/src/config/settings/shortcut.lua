@@ -45,3 +45,5 @@ hl.bind("SUPER + N", hl.dsp.global("sonnet:widget-editor"), {
 hl.layer_rule({ match = { namespace = "^sonnet-widgets$" }, no_anim = true, blur = false })
 
 hl.layer_rule({ match = { namespace = "^sonnet-desktop-visualizer$" }, order = -1, no_anim = true, blur = false })
+
+hl.layer_rule({ match = { namespace = "^sonnet-onboarding$" }, no_anim = true, blur = false })

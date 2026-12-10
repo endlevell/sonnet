@@ -18,6 +18,10 @@ impl WallpaperHandler {
 impl Handler for WallpaperHandler {
     fn call(&self, name: &str, args: &[Value]) -> Result<Value> {
         match name {
+            "current" => {
+                arity(args, 0)?;
+                return Ok(serde_json::to_value(self.service.current_url())?);
+            }
             "get" => arity(args, 0)?,
             "toggle" => {
                 arity(args, 0)?;
@@ -55,8 +59,10 @@ impl Handler for WallpaperHandler {
         Ok(serde_json::to_value(self.service.get())?)
     }
     fn functions(&self) -> Vec<String> {
-        ["get", "toggle", "move", "search", "select", "apply"]
-            .map(String::from)
-            .into()
+        [
+            "get", "current", "toggle", "move", "search", "select", "apply",
+        ]
+        .map(String::from)
+        .into()
     }
 }

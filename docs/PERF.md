@@ -1364,3 +1364,14 @@ In nested Hyprland at 60 Hz, Area, Window, and Fullscreen each showed
 saving. Direct Area kept the Control Center open and Reduced Motion saved
 without a spatial retract. The width sample count measures intermediate
 geometry changes.
+
+After first-run onboarding was dismissed in a two-output nested Hyprland
+fixture, an eight-second idle sample measured 7,116 KiB RSS for the daemon
+and 377,636 KiB for QuickShell. Both recorded 0.00% CPU. The test checked that
+the onboarding layer surfaces were gone. The animation watchdog is armed
+only during the intro.
+
+After the onboarding handoff and setup polish, an eight-second idle
+sample in nested Hyprland measured 7,312 KiB RSS for the daemon and
+371,560 KiB for QuickShell, both at 0.00% CPU. Five sampled frames across
+the end of the rise and start of the reveal retained the island silhouette.

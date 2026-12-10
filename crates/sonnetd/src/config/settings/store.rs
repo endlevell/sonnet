@@ -119,9 +119,20 @@ impl SettingsStore {
         Ok(())
     }
 
+    /// Claim the fresh install before the shell creates any blackout surfaces.
+    pub fn claim_onboarding(&self) -> Result<bool> {
+        self.load()?;
+        if self.state.borrow().disk.is_some() || self.flag("onboarding.completed", false) {
+            return Ok(false);
+        }
+        self.set(&json!({"onboarding.completed": false}), false)?;
+        self.flush()?;
+        Ok(!self.flag("onboarding.completed", true))
+    }
+
     pub fn reset(&self, prefix: &str) {
         let mut values = self.state.borrow().values.clone();
-        values.retain(|key, _| !key.starts_with(prefix));
+        values.retain(|key, _| key == "onboarding.completed" || !key.starts_with(prefix));
         self.replace(values);
     }
 
@@ -210,20 +221,28 @@ impl SettingsStore {
             None => Map::new(),
         };
         let old_motion = motion_values(&state.values);
-        let values = specs()
+        let mut values: Map<String, Value> = specs()
             .filter_map(|spec| {
                 let value = spec.normalize(&extra.remove(spec.key)?, true)?;
                 Some((spec.key.into(), value))
             })
             .collect();
+        let migrated = disk.is_some() && !values.contains_key("onboarding.completed");
+        if migrated {
+            values.insert("onboarding.completed".into(), Value::Bool(true));
+        }
         let send = state.values != values || state.error.is_some();
         *state = State {
             disk,
             values,
             extra,
+            dirty: migrated,
             ..State::default()
         };
         drop(state);
+        if migrated {
+            self.changed.notify_one();
+        }
         if send {
             self.publish(old_motion);
         }
@@ -363,12 +382,21 @@ mod tests {
         store.flush().unwrap();
         let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(saved["future.setting"], true);
+        assert_eq!(saved["onboarding.completed"], true);
+        assert!(!store.claim_onboarding().unwrap());
         assert_eq!(saved["clock.use24Hour"], false);
 
         atomic_write(&path, b"invalid JSON").unwrap();
         store.refresh();
         assert_eq!(store.number("island.width", 168), 360);
         assert!(store.snapshot()["error"].is_string());
+
+        let fresh = directory.join("fresh.json");
+        let new_store = || SettingsStore::new(fresh.clone(), Rc::new(EventBus::new()));
+        let first_run = new_store();
+        assert!(first_run.claim_onboarding().unwrap());
+        assert!(!first_run.flag("onboarding.completed", true));
+        assert!(!new_store().claim_onboarding().unwrap());
 
         fs::remove_dir_all(directory).unwrap();
     }

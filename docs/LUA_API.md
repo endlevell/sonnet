@@ -208,3 +208,6 @@ separate surface and does not use a value in `sonnet.island.set`.
 Pinning it again clears the saved removal.
 `dock.place` accepts an app ID, a successor ID or null, and the grid-source
 flag. Both commands return the updated dock row.
+
+Onboarding adds no Lua APIs. Its replay and dismissal use the
+[onboarding IPC methods](PROTOCOL.md#onboarding).

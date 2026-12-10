@@ -44,3 +44,6 @@ pub(crate) use dock_handler::DockHandler;
 
 mod visualizer_handler;
 pub use visualizer_handler::VisualizerHandler;
+
+mod onboarding_handler;
+pub(crate) use onboarding_handler::OnboardingHandler;

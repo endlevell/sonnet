@@ -364,28 +364,17 @@ if sys.argv[1:2] == ['reload']:
         self.assertIn('general=Custom\n', qt.read_text())
         self.assertFalse(gtk4_override.is_symlink())
         self.assertEqual(gtk4_override.with_name('gtk.css.before-sonnet').resolve(), old_stylesheet)
-        from wallpaper import TRANSITIONS
         commands = [json.loads(line) for line in calls.read_text().splitlines()]
         self.assertEqual(len(commands), 3)
         for command in commands:
-            self.assertEqual(command[:4], ['img', str(image), '--resize', 'crop'])
-            self.assertIn(command[command.index('--transition-type') + 1], TRANSITIONS)
-            self.assertEqual(command[command.index('--transition-fps') + 1], '60')
+            self.assertEqual(command, ['img', str(image), '--resize', 'crop',
+                                       '--transition-type', 'center', '--transition-fps', '60',
+                                       '--transition-duration', '1.6'])
         result = self.invoke('wallpaper', 'restore')
         self.assertEqual(result.returncode, 0, result.stderr)
         restored = json.loads(calls.read_text().splitlines()[-1])
         self.assertEqual(restored[-2:], ['--transition-type', 'none'])
         self.assertEqual(owned.record('awww-daemon')['pid'], daemon_pid)
-
-    def test_wallpaper_transition_randomizes_wipe_angle_and_circle_origin(self):
-        from wallpaper import transition_args
-
-        with patch('wallpaper.random.choice', return_value='wipe'), \
-                patch('wallpaper.random.randrange', return_value=275):
-            self.assertEqual(transition_args(True)[-2:], ['--transition-angle', '275'])
-        with patch('wallpaper.random.choice', return_value='grow'), \
-                patch('wallpaper.random.uniform', side_effect=[0.21, 0.78]):
-            self.assertEqual(transition_args(True)[-2:], ['--transition-pos', '0.210,0.780'])
 
     def test_stale_starttime_record_cannot_stop_live_process(self):
         owned = OwnedProcesses(self.paths)

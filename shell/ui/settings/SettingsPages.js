@@ -21,6 +21,7 @@ const workspaceIndicator = "island.workspaceIndicator";
 const system = [
     { key: "system.version", kind: "version", label: "Sonnet version", group: "About" },
     { key: "system.openConfig", kind: "button", label: "Configuration folder", button: "Open folder", group: "About" },
+    { key: "system.onboarding", kind: "button", label: "First-run setup", button: "Replay onboarding", group: "Shell" },
     { key: "system.reload", kind: "button", label: "Reload shell", button: "Reload", group: "Shell" },
     { key: "system.restart", kind: "button", label: "Restart shell", button: "Restart", group: "Shell" },
     { key: "system.reset", kind: "button", label: "Reset all settings", button: "Reset…", group: "Shell" }
@@ -56,7 +57,7 @@ const descriptions = {
 function forPage(page, controls) {
     if (page === "system") return system;
     if (page === "motion") {
-        const order = ["Island", "Launcher", "Wallpaper", "Lock screen", "Recorder", "Share picker", "Dock", "Other"];
+        const order = ["Island", "Launcher", "Wallpaper", "Lock screen", "Recorder", "Share picker", "Dock", "Onboarding", "Other"];
         const rows = controls.filter(control => control.key.startsWith("motion."));
         return order.reduce((ordered, name) => ordered.concat(rows.filter(control => control.group === name)), []);
     }

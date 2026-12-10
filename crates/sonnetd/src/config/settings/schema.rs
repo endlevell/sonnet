@@ -11,6 +11,7 @@ pub(super) enum Kind {
         ticks: bool,
     },
     Toggle(bool),
+    InternalFlag,
     Text(&'static str),
     Font(&'static str),
     Output,
@@ -43,6 +44,7 @@ impl Spec {
             } => {
                 json!({"kind":"number","default":default,"min":min,"max":max,"step":step,"unit":unit,"ticks":ticks})
             }
+            Kind::InternalFlag => json!({"kind":"internal","default":true}),
             Kind::Toggle(default) => json!({"kind":"toggle","default":default}),
             Kind::Text(default) => json!({"kind":"text","default":default}),
             Kind::Font(default) => json!({"kind":"font","default":default}),
@@ -101,7 +103,7 @@ impl Spec {
                 }
                 Some(json!(ids))
             }
-            Kind::Toggle(_) => value.as_bool().map(Value::Bool),
+            Kind::Toggle(_) | Kind::InternalFlag => value.as_bool().map(Value::Bool),
             Kind::Select(_, choices) => value
                 .as_str()
                 .filter(|text| choices.contains(text))
@@ -228,6 +230,12 @@ const fn stepped(default: f64, min: f64, max: f64, unit: &'static str) -> Kind {
 use Kind::{Font, Output, Select, Text, Toggle};
 
 pub(super) const SHELL: &[Spec] = controls![
+    (
+        "onboarding.completed",
+        "Onboarding completed",
+        "System",
+        Kind::InternalFlag
+    ),
     ("hyprland.keybinds", "Keybinds", "Keybinds", Kind::Keybinds),
     (
         "widgets.layout",
@@ -407,7 +415,7 @@ pub(super) const SHELL: &[Spec] = controls![
         "dock.radius",
         "Corner radius",
         "Layout",
-        number(24., 4., 48., 1., "px")
+        number(14., 4., 48., 1., "px")
     ),
     (
         "dock.indicators",

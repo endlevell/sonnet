@@ -24,6 +24,7 @@ Item {
     property real progress: 0
     property real firstRipple: 0
     property real secondRipple: 0
+    property bool checkCuePending: false
 
     readonly property real topGap: Tokens.islandTopGap
     readonly property vector3d idlePose: Qt.vector3d(Tokens.islandCompactWidth,
@@ -51,15 +52,27 @@ Item {
     readonly property real hitWidth: blob.width * scaleX
     readonly property real hitHeight: blob.height * scaleY
     readonly property alias silhouette: blob
+    readonly property bool drawingCheck: active && elapsed > checkAt && elapsed < riseAt
     signal finished()
+    signal checkAppeared()
+
+    onDrawingCheckChanged: {
+        if (drawingCheck && checkCuePending) {
+            checkCuePending = false;
+            checkAppeared();
+        }
+    }
 
     state: !active ? "idle" : rising ? "returning"
         : elapsed < impactAt ? "dropping" : elapsed < checkAt ? "impact"
         : elapsed < checkEnd ? "success" : "breathing"
 
-    function play(width: real, height: real): void {
+    function play(width: real, height: real, cue: bool): void {
         // A second pick during the fall keeps the same travel and velocity.
-        if (active && elapsed < impactAt) return;
+        if (active && elapsed < impactAt) {
+            checkCuePending = checkCuePending || cue;
+            return;
+        }
         const interrupted = active && !reducedMotion;
         const currentPose = Qt.vector3d(extent.width, extent.height, travelY);
         const currentStretch = Qt.point(scaleX, scaleY);
@@ -78,6 +91,7 @@ Item {
         originProgress = interrupted ? currentProgress : 0;
         startAt = interrupted ? fallAt : 0;
         timeline.currentFrame = startAt;
+        checkCuePending = cue;
         active = true;
         clock.start();
     }

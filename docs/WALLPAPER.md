@@ -7,7 +7,7 @@ rescan. An empty directory produces a compact 100 px message instead of an empty
 
 - Left/Right, mouse wheel, horizontal trackpad scrolling, or a horizontal drag browse and preview each selection.
 - Hover a thumbnail to preview it without moving the selection.
-- Clicking a side thumbnail centers that image. Click the centered thumbnail or press Enter to apply.
+- Clicking a side thumbnail centers that image. Click the centered thumbnail or press Enter to apply. The confirmation sound plays as the checkmark starts drawing.
 - Escape or Super+Shift+W closes. Picking an image closes the carousel immediately.
 
 Navigation wraps in both directions. A signed, unwrapped animation coordinate preserves
@@ -57,8 +57,8 @@ Application deliberately reuses the installed Hyprland wallpaper pipeline:
 
 The installed helper uses `awww-daemon` and `awww` in the same Wayland session as Sonnet.
 Hyprland startup restores the saved image without a transition. Each confirmed change
-selects a wipe, directional sweep, center reveal, or circular reveal at 60 FPS. Wipes
-vary their angle and off-center reveals vary their origin. Setting
+reveals the new wallpaper with an expanding circle from the center of each display at
+60 FPS over 1.6 seconds. Setting
 `SONNET_REDUCED_MOTION=1` in the daemon's environment makes applies immediate.
 The helper also extracts pywal colors and refreshes desktop themes.
 The login startup helper continues to wallpaper restore if an earlier service fails.

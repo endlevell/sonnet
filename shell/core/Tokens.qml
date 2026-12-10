@@ -9,7 +9,7 @@ QtObject {
     readonly property int dockIconSize: Settings.value("dock.iconSize", 28)
     readonly property int dockSpacing: Settings.value("dock.spacing", 8)
     readonly property int dockMargin: Settings.value("dock.margin", 10)
-    readonly property int dockRadius: Settings.value("dock.radius", 24)
+    readonly property int dockRadius: Settings.value("dock.radius", 14)
     readonly property int dockInset: grid * 2
     readonly property int dockCell: dockIconSize + dockInset * 2
     readonly property int dockGridCell: grid * 22
