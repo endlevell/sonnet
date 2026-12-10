@@ -1,0 +1,8 @@
+module Sonnet.Core
+singleton Tokens 1.0 Tokens.qml
+singleton Theme 1.0 Theme.qml
+singleton Daemon 1.0 Daemon.qml
+singleton Motion 1.0 Motion.qml
+singleton Settings 1.0 Settings.qml
+singleton IslandGeometry 1.0 IslandGeometry.qml
+singleton AudioSpectrum 1.0 AudioSpectrum.qml

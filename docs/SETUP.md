@@ -1,0 +1,68 @@
+# Sonnet desktop setup
+
+The installer uses the normal Hyprland login. It deploys a native Lua
+configuration with Sonnet's island, dock, launcher, notifications, lock screen,
+wallpaper and XDPH screen-share picker. The profile also supplies window and
+workspace shortcuts, audio keys, and permissive monitor auto-detection.
+
+## Prerequisites
+
+Start with a working Void Linux Hyprland session supporting native Lua config.
+The [README](../README.md) lists the required QuickShell and Qt modules. Build
+with `cargo build --release --bins` and keep the checkout in place after
+installing. The installation is per-user. Use XBPS or your own package sources
+for missing dependencies. Check the system with:
+
+```sh
+./integrations/hyprland/desktop session health
+./integrations/hyprland/desktop setup preview
+```
+
+Have xdg-desktop-portal-hyprland available on the session bus. GPU Screen
+Recorder is optional. See the [Recorder guide](RECORDER.md) for capture support
+and permissions and the [Lock Screen guide](LOCK_SCREEN.md) for authenticating
+and integrating automatic idle locking.
+
+## Install and verify
+
+Run the installer from the checkout. It is best to deploy from a TTY with
+Hyprland closed because a running compositor may reload changed config files.
+Use the normal Hyprland login after installation. If your login explicitly
+selects a different config file, point it at the installed `hyprland.lua`.
+Setup runs without prompts. Use `setup preview` to review the takeover before
+running `setup install`.
+
+```sh
+./integrations/hyprland/desktop setup install
+```
+
+The installer validates the profile and saves the originals before updating
+`hyprland.lua`, `xdph.conf`, and `config/sonnet-generated.lua`. It uses
+`$XDG_CONFIG_HOME/hypr` (default `~/.config/hypr`), where XDPH also looks for
+its configuration. The new profile supersedes the old compositor entrypoint, its modules,
+autostart entries, and shortcuts. Other files stay on disk. Custom monitor
+layouts and window rules can be added to the installed Lua profile.
+Existing XDPH settings such as forced shared-memory capture are preserved.
+
+The profile uses the macOS 2.0.1 Xcursor theme at 24 px. Setup reuses an
+existing copy at `~/.icons/macOS` or downloads and verifies the pinned release
+from [apple_cursor](https://github.com/ful1e5/apple_cursor/releases/tag/v2.0.1).
+Undo restores the previous Hyprland cursor settings through the original
+config and leaves the installed theme available to other apps.
+
+After logging in, open **Super+C → System → System Health**. The same checks
+are available with `desktop session health` and `desktop session health --json`.
+The report includes check names, statuses, and suggested repairs. It omits raw
+process output, personal paths, and user content.
+
+## Restore the previous setup
+
+```sh
+./integrations/hyprland/desktop setup undo
+```
+
+Log out and back in. The restore record includes original file modes and
+symlink targets. If you edited a managed file after install, the undo command
+saves its contents in a private JSON file and prints the location before
+restoring the original. Sonnet preferences and data stay in their XDG
+directories.

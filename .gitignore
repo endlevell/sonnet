@@ -1,0 +1,9 @@
+/target/
+__pycache__/
+
+# Local development notes and review material
+/AGENTS.md
+/PRODUCT.md
+/DESIGN.md
+/.impeccable/
+/assets/references/

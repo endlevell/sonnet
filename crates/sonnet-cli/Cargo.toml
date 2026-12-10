@@ -1,0 +1,16 @@
+[package]
+name = "sonnet-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sonnet"
+path = "src/main.rs"
+
+[dependencies]
+sonnet-proto = { path = "../sonnet-proto" }
+sonnetd = { path = "../sonnetd" }
+serde_json.workspace = true
+tokio.workspace = true

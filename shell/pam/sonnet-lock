@@ -1,0 +1,3 @@
+#%PAM-1.0
+# Void local account authentication. pam_unix uses the system unix_chkpwd helper.
+auth    required    pam_unix.so

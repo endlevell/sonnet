@@ -1,0 +1,25 @@
+[workspace]
+members = ["crates/sonnet-proto", "crates/sonnetd", "crates/sonnet-cli"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.88"
+
+[workspace.dependencies]
+serde = { version = "1", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+thiserror = { version = "2", default-features = false }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "net", "io-util", "sync", "time", "signal", "process"] }
+mlua = { version = "0.11", default-features = false, features = ["lua54", "vendored"] }
+libc = { version = "0.2", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+# mlua catches Rust panics at the Lua boundary; preserve unwinding for containment.
+panic = "unwind"

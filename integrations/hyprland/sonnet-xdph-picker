@@ -1,0 +1,8 @@
+#!/bin/sh
+# XDPH accepts one executable path and supplies --allow-token separately.
+picker_dir=$(dirname -- "$(readlink -f -- "$0")")
+sonnet="$picker_dir/../../target/release/sonnet"
+if [ -x "$sonnet" ]; then
+    exec "$sonnet" picker "$@"
+fi
+exec hyprland-share-picker "$@"
