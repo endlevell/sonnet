@@ -2,7 +2,7 @@ use crate::{
     Error, Result,
     config::{HyprlandSettings, SettingsStore},
     core::{DomainEvent, EventBus},
-    ipc::{Handler, arity},
+    ipc::{Handler, arity, handler::Reply},
 };
 use serde_json::Value;
 use std::rc::Rc;
@@ -29,6 +29,19 @@ impl SettingsHandler {
 }
 
 impl Handler for SettingsHandler {
+    fn deferred<'a>(&'a self, name: &'a str, args: &'a [Value]) -> Option<Reply<'a>> {
+        match name {
+            "keybinds" => Some(Box::pin(async {
+                arity(args, 0)?;
+                self.hyprland.keybinds().await
+            })),
+            "keybind-edit" => Some(Box::pin(async {
+                arity(args, 1)?;
+                self.hyprland.edit_keybind(&args[0]).await
+            })),
+            _ => None,
+        }
+    }
     fn call(&self, name: &str, args: &[Value]) -> Result<Value> {
         match name {
             "hyprland" => {
@@ -63,8 +76,17 @@ impl Handler for SettingsHandler {
     }
 
     fn functions(&self) -> Vec<String> {
-        ["get", "schema", "set", "reset", "toggle", "hyprland"]
-            .map(String::from)
-            .into()
+        [
+            "get",
+            "schema",
+            "set",
+            "reset",
+            "toggle",
+            "hyprland",
+            "keybinds",
+            "keybind-edit",
+        ]
+        .map(String::from)
+        .into()
     }
 }

@@ -113,6 +113,17 @@ Flickable {
             visible: active
             sourceComponent: SettingsHealth {}
         }
+        Loader {
+            id: keybindsLoader
+            Layout.fillWidth: true
+            active: root.page.id === "keybinds" && !root.query
+            visible: active
+            sourceComponent: SettingsKeybinds {
+                available: root.hyprlandAvailable
+                onEditorOpened: Qt.callLater(() => root.contentY = keybindsLoader.y)
+                onRowFocused: item => root.reveal(item)
+            }
+        }
         Repeater {
             model: root.groups
             delegate: SettingsSection {

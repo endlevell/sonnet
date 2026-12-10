@@ -1351,3 +1351,7 @@ probes only when opened or refreshed.
 With the macOS Xcursor profile installed, an eight-second nested session
 sample measured 7,400 KiB RSS and 0.00% CPU for the daemon, and 399,536 KiB
 RSS and 1.37% CPU for QuickShell.
+
+An eight-second nested Hyprland sample after exercising the Keybinds page
+measured 7,408 KiB RSS and 0.00% CPU for the daemon, and 397,996 KiB RSS and
+0.00% CPU for QuickShell. Binding queries are on demand.

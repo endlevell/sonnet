@@ -1,11 +1,14 @@
-use super::store::{SettingsStore, atomic_write};
+use super::{
+    keybinds,
+    store::{SettingsStore, atomic_write},
+};
 use crate::{
     Error, Result,
     core::{DomainEvent, EventBus, Service},
 };
 use serde_json::{Map, Value, json};
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     fs, io,
     path::{Path, PathBuf},
     rc::Rc,
@@ -50,6 +53,7 @@ pub struct HyprlandSettings {
     store: Rc<SettingsStore>,
     bus: Rc<EventBus>,
     status: RefCell<Status>,
+    applying: Cell<bool>,
 }
 
 impl HyprlandSettings {
@@ -59,12 +63,150 @@ impl HyprlandSettings {
             store,
             bus,
             status: RefCell::new(Status::default()),
+            applying: Cell::new(false),
         }
     }
 
     pub fn status(&self) -> Value {
         let status = self.status.borrow();
         json!({"available": status.available, "error": status.error, "defaults": status.defaults})
+    }
+
+    pub async fn keybinds(&self) -> Result<Value> {
+        let mut rows = read_keybinds().await?;
+        let overrides = self
+            .store
+            .values(PREFIX)
+            .remove("keybinds")
+            .unwrap_or(json!({}));
+        for row in &mut rows {
+            if row["submap"] == ""
+                && let Some(chord) = row["chord"].as_str()
+            {
+                let custom = overrides.get(chord).cloned();
+                row["custom"] = json!(custom.is_some());
+                row["binding"] = custom.unwrap_or(Value::Null);
+            }
+        }
+        for (chord, binding) in overrides.as_object().into_iter().flatten() {
+            if binding["action"] == "disabled" {
+                rows.push(json!({"chord": chord, "display": chord, "description": binding["description"],
+                                 "editable": true, "custom": true, "binding": binding, "disabled": true}));
+            }
+        }
+        Ok(
+            json!({"rows": rows, "actions": keybinds::catalog(), "available": self.status.borrow().available}),
+        )
+    }
+
+    pub async fn edit_keybind(&self, request: &Value) -> Result<Value> {
+        let invalid = |message: &str| Error::InvalidArgs(message.into());
+        if !self.status.borrow().available || !self.store.disk_healthy() {
+            return Err(Error::Config("Hyprland settings are unavailable.".into()));
+        }
+        let operation = request["operation"].as_str().unwrap_or_default();
+        let original = request["original"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(|s| keybinds::chord(s).ok_or_else(|| invalid("Unsupported shortcut.")))
+            .transpose()?;
+        let rows = read_keybinds().await?;
+        if self.applying.get() {
+            return Err(invalid("Wait for the previous Hyprland change to apply."));
+        }
+        let mut values = self
+            .store
+            .values(PREFIX)
+            .remove("keybinds")
+            .and_then(|value| value.as_object().cloned())
+            .unwrap_or_default();
+        let applied = generated_values(&self.path())?;
+        if applied
+            .get("keybinds")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .ne(values.iter())
+        {
+            return Err(invalid("Wait for the previous shortcut change to apply."));
+        }
+        let target = if operation == "save" {
+            Some(
+                keybinds::chord(request["chord"].as_str().unwrap_or_default())
+                    .ok_or_else(|| invalid("Enter a key such as SUPER + SHIFT + K."))?,
+            )
+        } else {
+            None
+        };
+        let mut inherited = false;
+        if let Some(old) = &original {
+            let existing = rows
+                .iter()
+                .find(|row| row["chord"] == old.as_str() && row["editable"] == true);
+            if rows
+                .iter()
+                .any(|row| row["chord"] == old.as_str() && row["editable"] != true)
+            {
+                return Err(invalid("This key is also used by a Hyprland submap."));
+            }
+            if !values.contains_key(old) && existing.is_none() {
+                return Err(invalid("This shortcut changed. Refresh the list."));
+            }
+            let previous = values.remove(old);
+            inherited = previous
+                .as_ref()
+                .is_none_or(|item| item["inherited"] == true);
+            if operation == "restore" && previous.is_none() {
+                return Err(invalid("This shortcut has no override to restore."));
+            }
+            if inherited
+                && (operation == "delete" || operation == "save" && target.as_ref() != Some(old))
+            {
+                let description = previous
+                    .as_ref()
+                    .and_then(|entry| entry["description"].as_str())
+                    .or_else(|| existing.and_then(|row| row["description"].as_str()))
+                    .unwrap_or_default();
+                values.insert(old.clone(), json!({"action": "disabled", "argument": "", "description":description, "inherited": true}));
+            }
+        }
+        match (operation, target) {
+            ("save", Some(chord)) => {
+                let same_shortcut = original.as_ref() == Some(&chord);
+                if !same_shortcut
+                    && (values.contains_key(&chord)
+                        || rows.iter().any(|row| row["chord"] == chord.as_str()))
+                {
+                    return Err(invalid(
+                        "That shortcut is already in use. Edit its binding or choose another key.",
+                    ));
+                }
+                if request["action"] == "disabled" {
+                    return Err(invalid("Choose an action for this shortcut."));
+                }
+                values.insert(chord, json!({
+                    "action": request["action"], "argument": request["argument"],
+                    "description": request["description"], "inherited": same_shortcut && inherited
+                }));
+            }
+            ("delete" | "restore", None) if original.is_some() => (),
+            _ => return Err(invalid("Unknown shortcut operation.")),
+        }
+        let normalized = keybinds::normalize(&Value::Object(values), false).ok_or_else(|| invalid(
+                "Check the action and its argument. Commands need text and workspaces need a number from 1 to 999.",
+            ))?;
+        if applied
+            .get("keybinds")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .eq(normalized.as_object().into_iter().flatten())
+        {
+            return Ok(Value::Bool(false));
+        }
+        self.store
+            .set(&json!({"hyprland.keybinds": normalized}), false)?;
+        Ok(Value::Bool(true))
     }
 
     fn publish(&self, error: Option<String>) {
@@ -128,7 +270,10 @@ impl HyprlandSettings {
                     deadline = None;
                     let wanted = self.store.values(PREFIX);
                     if wanted == applied || !self.store.disk_healthy() { continue; }
-                    match self.apply(&path, &applied, &wanted).await {
+                    self.applying.set(true);
+                    let result = self.apply(&path, &applied, &wanted).await;
+                    self.applying.set(false);
+                    match result {
                         Ok(()) => {
                             let removed = applied.keys().any(|key| !wanted.contains_key(key));
                             applied = wanted;
@@ -173,13 +318,40 @@ impl HyprlandSettings {
         config_errors().await?;
         let previous = fs::read(path)?;
         let body = generated_source(wanted);
+        let shortcuts_changed = applied.get("keybinds") != wanted.get("keybinds");
         let removed = applied.keys().any(|key| !wanted.contains_key(key));
+        let shortcuts = wanted.get("keybinds").and_then(Value::as_object);
+        if shortcuts_changed && let Some(shortcuts) = shortcuts {
+            let rows = read_keybinds().await?;
+            if let Some(chord) = rows.iter().find_map(|row| {
+                let chord = row["chord"].as_str()?;
+                (row["editable"] != true && shortcuts.contains_key(chord)).then_some(chord)
+            }) {
+                return Err(Error::Config(format!(
+                    "{chord} is also used by a Hyprland submap."
+                )));
+            }
+        }
         let result = async {
-            if removed {
+            if removed || shortcuts_changed {
                 // Reload reveals the underlying handwritten values and asymmetric gaps.
                 atomic_write(path, body.as_bytes())?;
                 checked(&["reload", "config-only"]).await?;
                 config_errors().await?;
+                if shortcuts_changed {
+                    let rows = read_keybinds().await?;
+                    for (chord, binding) in shortcuts.into_iter().flatten() {
+                        let count = rows
+                            .iter()
+                            .filter(|row| row["chord"] == chord.as_str() && row["editable"] == true)
+                            .count();
+                        if count != usize::from(binding["action"] != "disabled") {
+                            return Err(Error::Config(format!(
+                                "Could not replace {chord} in the active Hyprland configuration."
+                            )));
+                        }
+                    }
+                }
             } else {
                 let changed = wanted
                     .iter()
@@ -275,10 +447,11 @@ fn option_value(value: &Value, key: &str) -> Option<Value> {
 
 fn generated_source(values: &Map<String, Value>) -> String {
     format!(
-        "-- Managed by Sonnet Settings.\n-- settings: {}\n{}\n{}",
+        "-- Managed by Sonnet Settings.\n-- settings: {}\n{}\n{}\n{}",
         Value::Object(values.clone()),
         config_source(values),
-        include_str!("shortcut.lua")
+        include_str!("shortcut.lua"),
+        keybinds::source(values.get("keybinds"))
     )
 }
 
@@ -355,6 +528,13 @@ async fn checked(args: &[&str]) -> Result<()> {
     } else {
         Err(Error::Config(output))
     }
+}
+
+async fn read_keybinds() -> Result<Vec<Value>> {
+    let output = ctl(&["-j", "binds"]).await?;
+    Ok(keybinds::rows(&serde_json::from_str::<Vec<Value>>(
+        &output,
+    )?))
 }
 
 async fn config_errors() -> Result<()> {

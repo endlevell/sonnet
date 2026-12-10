@@ -1,4 +1,5 @@
 mod hyprland;
+mod keybinds;
 mod schema;
 mod store;
 

@@ -5,13 +5,14 @@ const pages = [
     { id: "clock", title: "Clock & Date", icon: "clock_date", detail: "Choose how time and date appear on the shell." },
     { id: "appearance", title: "Appearance", icon: "appearance", detail: "Set your wallpaper, typography, and spacing.", hideHero: true },
     { id: "motion", title: "Motion", icon: "animation", detail: "Tune the shell’s springs and transitions." },
-    { id: "desktop", title: "Desktop", icon: "hyprland", detail: "Configure workspaces, desktop widgets, and the visualizer." },
+    { id: "desktop", title: "Desktop", icon: "desktop", detail: "Configure workspaces, desktop widgets, and the visualizer." },
     { id: "launcher", title: "Launcher", icon: "launcher", detail: "Adjust search and the space used by results." },
     { id: "dock", title: "Dock", icon: "dock", detail: "Pin apps and choose where the dock appears." },
     { id: "notification", title: "Notifications", icon: "notifications", detail: "Choose how messages appear in the island." },
     { id: "control", title: "Control Center", icon: "control_center", detail: "Adjust the panel and its notification previews." },
     { id: "lock", title: "Lock Screen", icon: "lockscreen", detail: "Tune the liquid glass clock and password pill." },
     { id: "hyprland", title: "Hyprland", icon: "hyprland", detail: "Set window, effects, and input preferences." },
+    { id: "keybinds", title: "Keybinds", icon: "keybinds", detail: "Find and edit Hyprland shortcuts." },
     { id: "system", title: "System", icon: "system", detail: "Manage the shell and its configuration." }
 ];
 

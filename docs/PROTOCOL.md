@@ -426,3 +426,10 @@ changes the session layout while keeping their pin state. The reply is
 the updated row.
 `motion.set` accepts `dock.swingMaxAngle`, `dock.swingStiffness`,
 `dock.swingDamping`, and `dock.idleJiggle` as exact keys.
+
+`settings.keybinds []` returns active compositor shortcuts, Sonnet overrides,
+and supported actions. `settings.keybind-edit [request]` accepts a `save`,
+`delete`, or `restore` operation. The request identifies the optional
+`original` shortcut. A save also supplies `chord`, `action`, `argument`,
+and `description`. A true reply means the change is queued. The
+`settings.hyprland` event reports the result after validation and reload.

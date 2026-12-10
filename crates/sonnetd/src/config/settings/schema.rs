@@ -15,6 +15,7 @@ pub(super) enum Kind {
     Font(&'static str),
     Output,
     WidgetLayout,
+    Keybinds,
     AppIds {
         allow_window_ids: bool,
         max: usize,
@@ -46,6 +47,7 @@ impl Spec {
             Kind::Text(default) => json!({"kind":"text","default":default}),
             Kind::Font(default) => json!({"kind":"font","default":default}),
             Kind::AppIds { .. } | Kind::WidgetLayout => json!({"kind":"internal","default":[]}),
+            Kind::Keybinds => json!({"kind":"internal","default":{}}),
             Kind::Output => json!({"kind":"output","default":""}),
             Kind::Select(default, choices) => {
                 json!({"kind":"select","default":default,"choices":choices})
@@ -60,6 +62,7 @@ impl Spec {
     pub fn normalize(&self, value: &Value, clamp: bool) -> Option<Value> {
         match self.kind {
             Kind::WidgetLayout => normalize_widgets(value, clamp),
+            Kind::Keybinds => super::keybinds::normalize(value, clamp),
             Kind::Number { min, max, step, .. } => {
                 let n = value.as_f64()?;
                 if self.key == "motion.lockClockSize" && n == 0.0 {
@@ -225,6 +228,7 @@ const fn stepped(default: f64, min: f64, max: f64, unit: &'static str) -> Kind {
 use Kind::{Font, Output, Select, Text, Toggle};
 
 pub(super) const SHELL: &[Spec] = controls![
+    ("hyprland.keybinds", "Keybinds", "Keybinds", Kind::Keybinds),
     (
         "widgets.layout",
         "Desktop widgets",

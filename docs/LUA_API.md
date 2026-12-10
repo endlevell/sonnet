@@ -179,6 +179,10 @@ The saved monitor selection appears in `event.values["island.output"]` as an
 output name such as `HDMI-A-1`. Display hotplug affects where the island is
 drawn while keeping that preference.
 
+Shortcut overrides are stored in `event.values["hyprland.keybinds"]`.
+Use `settings.hyprland` to observe the result after the compositor applies
+or rolls back a change.
+
 ## Recorder events
 
 Scripts can observe `sonnet.on("recorder.requested", fn)`. The payload is the

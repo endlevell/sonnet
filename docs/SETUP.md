@@ -108,6 +108,12 @@ are available with `desktop session health` and `desktop session health --json`.
 The report includes check names, statuses, and suggested repairs. It omits raw
 process output, personal paths, and user content.
 
+**Super+C → Keybinds** lists active Hyprland shortcuts. Use the filter to
+find a binding, then edit its shortcut or action, remove it, or restore the
+original. New bindings accept combinations such as `SUPER + SHIFT + K`
+and can run a command, switch workspaces, or open Sonnet tools. The editor
+manages ordinary keyboard shortcuts in the default submap.
+
 ## Restore the previous setup
 
 Run this from your Sonnet checkout. For quick installs, that directory is

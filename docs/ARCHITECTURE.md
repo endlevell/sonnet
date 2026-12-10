@@ -503,6 +503,10 @@ the wallpaper helper publishes updates to the matching app configs. Kitty
 keeps its appearance settings and generated colors in separate includes.
 Palette updates reload Kitty windows belonging to the current compositor.
 
+The Keybinds page reads the compositor's active binding list on demand.
+Shortcut edits share the generated Hyprland settings file and are checked
+after reload. A failed reload restores the previous file and settings.
+
 ### Desktop widgets
 
 Widget Editor uses the island's existing shape and content transitions. The
