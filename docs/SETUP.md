@@ -43,11 +43,16 @@ From a TTY with Hyprland closed, run:
 curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/main/install.sh | bash
 ```
 
-The command needs `curl` and `git` in addition to the prerequisites above.
-It clones Sonnet to `${XDG_DATA_HOME:-$HOME/.local/share}/sonnet/checkout`,
-builds it there, and runs the standard installer. That checkout contains
-the shell, assets, and tools used at login. If setup stops after cloning,
-continue from that checkout using the manual steps below.
+The command needs `curl`, `git`, and an interactive terminal. Choose
+**Preview changes** to see which files Sonnet would replace, or choose
+**Install Sonnet** to review the same changes and confirm the install.
+Pressing Enter at the confirmation cancels.
+
+After confirmation, the installer builds Sonnet, places the checkout in
+`${XDG_DATA_HOME:-$HOME/.local/share}/sonnet/checkout`, and runs the standard
+setup. That checkout contains the shell, assets, and tools used at login.
+If setup stops after placing the checkout, continue from that directory using
+the manual steps below.
 
 ## Manual install
 
@@ -58,14 +63,12 @@ git clone https://github.com/endlevell/sonnet.git
 cd sonnet
 cargo build --locked --release --bins
 ```
-
-
 Run the installer from the checkout. It is best to deploy from a TTY with
 Hyprland closed because a running compositor may reload changed config files.
 Use the normal Hyprland login after installation. If your login explicitly
 selects a different config file, point it at the installed `hyprland.lua`.
-Setup runs without prompts. Use `setup preview` to review the takeover before
-running `setup install`.
+The manual setup command runs without prompts. Use `setup preview` to review
+the takeover before running `setup install`.
 
 ```sh
 ./integrations/hyprland/desktop setup install

@@ -42,8 +42,9 @@ From a TTY with Hyprland closed, run:
 curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/main/install.sh | bash
 ```
 
-The installer clones and builds Sonnet, backs up the affected Hyprland files,
-and installs the profile for your usual login. Log back in, then open
+Choose **Install Sonnet** or **Preview changes** in the terminal menu. The
+installer lists the affected files and asks before building Sonnet and applying
+the profile. Log back in after installing, then open
 **Super+C → System → System Health** to check the running services.
 The [setup guide](docs/SETUP.md) also covers manual installation and rollback.
 
