@@ -8,10 +8,22 @@ workspace shortcuts, audio keys, and permissive monitor auto-detection.
 ## Prerequisites
 
 Start with a working Void Linux Hyprland session supporting native Lua config.
-The [README](../README.md) lists the required QuickShell and Qt modules. Build
-with `cargo build --release --bins` and keep the checkout in place after
-installing. The installation is per-user. Use XBPS or your own package sources
-for missing dependencies. Check the system with:
+Build from source with Rust 1.88+ and a C compiler for vendored Lua 5.4. Keep
+the checkout in place after installing.
+
+- **Renderer:** QuickShell 0.3.2+ on Qt 6.10+, with QtQuick, QtQuick.Effects,
+  QtQuick.Timeline, Qt.labs.folderlistmodel, the Qt SVG image plugin, and the
+  QuickShell Io, Wayland, Hyprland, and Widgets modules. Void packages
+  QtQuick.Timeline as `qt6-quicktimeline`.
+- **Installer and desktop tools:** Python 3, `hyprctl`, GLib's `gio` and
+  `gdbus`, `awww`, `awww-daemon`, pywal (`wal`), `wl-paste`, `wl-copy`,
+  `cliphist`, `grim`, and `slurp`.
+- **Session services:** a Wayland and D-Bus session, PipeWire with WirePlumber
+  for audio, and `xdg-desktop-portal-hyprland` for screen sharing. GPU Screen
+  Recorder is optional. Online weather uses `curl`.
+
+Setup is per-user. Use XBPS or your usual package sources for missing dependencies.
+Check the system with:
 
 ```sh
 ./integrations/hyprland/desktop session health
