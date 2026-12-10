@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 from common import DesktopError, Paths, atomic_write, locked, need
+from theme.applications import config_home, detected_apps, install_app_themes
 
 from . import cursor
 
@@ -31,11 +32,16 @@ def lua(value):
 
 def profile(paths):
     desktop = INTEGRATION / 'desktop'
+    config = config_home(paths)
+    qt_platform = next((f'hl.env("QT_QPA_PLATFORMTHEME", "qt{version}ct")' for version in (6, 5)
+                        if (config / f'qt{version}ct').is_dir()), '')
     source = HEADER + '\n'.join((
         f'local root = {lua(str(paths.root))}',
         'package.path = root .. "/?.lua;" .. package.path',
         'hl.env("HYPR_CONFIG_ROOT", root)',
         f'hl.env("SONNET_DESKTOP_ROOT", {lua(str(CHECKOUT))})',
+        'hl.env("TERMINAL", "kitty")',
+        qt_platform,
         f'hl.env("XCURSOR_THEME", {lua(cursor.THEME)})',
         f'hl.env("XCURSOR_SIZE", {lua(str(cursor.SIZE))})',
         f'local sonnet_desktop = {lua(shlex.quote(str(desktop)))}',
@@ -64,6 +70,7 @@ def preview(paths, files):
         print(('Back up and replace' if path.exists() or path.is_symlink() else 'Create'), path)
     theme = cursor.location(paths)
     print(('Reuse' if cursor.ready(theme) else 'Install'), f'{cursor.THEME} cursor ({cursor.SIZE} px) at', theme)
+    print('Wallpaper palette integrations:', ', '.join(detected_apps(paths)))
     if paths.signature:
         from session.health import probe
         result = probe(paths, 'hyprctl', '-j', 'binds')
@@ -133,7 +140,7 @@ def install(paths, journal):
     if journal.exists():
         raise DesktopError('Sonnet is already installed or setup was interrupted. Run setup undo before reinstalling.')
     need('Hyprland', 'hyprctl', 'qs', 'gio', 'gdbus', 'awww', 'awww-daemon', 'wal',
-         'wl-paste', 'wl-copy', 'cliphist', 'grim', 'slurp')
+         'wl-paste', 'wl-copy', 'cliphist', 'grim', 'slurp', 'kitty')
     if not BINARY.is_file():
         raise DesktopError('Build Sonnet with cargo build --release --bins first.')
     files = profile(paths)
@@ -150,6 +157,9 @@ def install(paths, journal):
     except (OSError, DesktopError):
         undo(paths, journal)
         raise
+    failures = install_app_themes(paths)
+    if failures:
+        print('Some app palettes could not be installed:', ', '.join(failures), file=sys.stderr)
     print('Sonnet is configured for the next Hyprland login. Backup:', journal)
 
 

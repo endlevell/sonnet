@@ -1,0 +1,10 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@define-color theme_bg_color {background};
+@define-color theme_fg_color {foreground};
+@define-color theme_base_color {background};
+@define-color theme_text_color {foreground};
+@define-color theme_selected_bg_color mix({background}, {color4}, 0.36);
+@define-color theme_selected_fg_color {foreground};
+@define-color borders mix({background}, {foreground}, 0.18);
+@define-color warning_color {color3};
+@define-color error_color {color1};

@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from common import (DesktopError, OwnedProcesses, Paths, atomic_write,
-                    locked, need, process_snapshot, run, user_commands)
+                    locked, need, process_snapshot, run, signal_session_programs, user_commands)
 from theme import ensure_theme
 from .notification_provider import handoff, inherit_compositor_session
 
@@ -51,7 +51,7 @@ def environment(paths):
     if shutil.which('dbus-update-activation-environment'):
         names = ('WAYLAND_DISPLAY', 'HYPRLAND_INSTANCE_SIGNATURE', 'DISPLAY',
                  'XDG_RUNTIME_DIR', 'XDG_CURRENT_DESKTOP', 'XDG_SESSION_DESKTOP',
-                 'XDG_SESSION_TYPE', 'GDK_BACKEND', 'QT_QPA_PLATFORM',
+                 'XDG_SESSION_TYPE', 'GDK_BACKEND', 'QT_QPA_PLATFORM', 'QT_QPA_PLATFORMTHEME', 'TERMINAL',
                  'QT_WAYLAND_DISABLE_WINDOWDECORATION', 'MOZ_ENABLE_WAYLAND',
                  'ELECTRON_OZONE_PLATFORM_HINT', 'XCURSOR_SIZE', 'HYPRCURSOR_SIZE')
         run(['dbus-update-activation-environment',
@@ -242,28 +242,6 @@ def refresh(paths, compositor=True, *, config_only=False):
                 owned.stop('notifications')
 
 
-def retire_conflicts(paths, names):
-    """Retire known replaced providers only within the compositor that launched Sonnet."""
-    executables = {str(Path(program).resolve()) for name in names if (program := shutil.which(name))}
-    if not executables:
-        return
-    for entry in Path('/proc').iterdir():
-        if not entry.name.isdecimal():
-            continue
-        try:
-            if str((entry / 'exe').resolve(strict=True)) not in executables:
-                continue
-            pid = int(entry.name)
-            record = process_snapshot(pid)
-            if (record['signature'], record['display']) != (paths.signature, paths.display):
-                continue
-            with pid_handle(pid) as fd:
-                if process_snapshot(pid) == record:
-                    signal.pidfd_send_signal(fd, signal.SIGTERM)
-        except (OSError, ValueError, ProcessLookupError):
-            continue
-
-
 def start(paths, components):
     paths.require_session()
     sonnet_root, configured = autostart_settings(paths) if not components or 'sonnet' in components else ('', [])
@@ -309,13 +287,13 @@ def start(paths, components):
         atomic_write(owned.directory / 'components.json', json.dumps(completed).encode())
         if paths.env.get('SONNET_DESKTOP_ROOT'):
             if 'wallpaper' in completed:
-                retire_conflicts(paths, ('swaybg', 'hyprpaper'))
+                signal_session_programs(paths, ('swaybg', 'hyprpaper'), signal.SIGTERM)
             if 'sonnet' in completed:
                 binary, _ = sonnet_paths(sonnet_root)
                 try:
                     status = run([binary, '--json', 'status'], env=paths.env, capture_output=True, timeout=2)
                     if json.loads(status.stdout).get('qml_clients', 0) > 0:
-                        retire_conflicts(paths, ('waybar',))
+                        signal_session_programs(paths, ('waybar',), signal.SIGTERM)
                 except (OSError, ValueError, subprocess.SubprocessError):
                     pass
     if failures:

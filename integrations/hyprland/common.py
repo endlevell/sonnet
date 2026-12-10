@@ -215,6 +215,31 @@ def user_commands():
     return commands
 
 
+def signal_session_programs(paths, names, sig):
+    paths.require_session()
+    executables = {str(Path(program).resolve()) for name in names if (program := shutil.which(name))}
+    if not executables:
+        return
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdecimal():
+            continue
+        try:
+            if str((entry / 'exe').resolve(strict=True)) not in executables:
+                continue
+            pid = int(entry.name)
+            record = process_snapshot(pid)
+            if (record['signature'], record['display']) != (paths.signature, paths.display):
+                continue
+            fd = os.pidfd_open(pid)
+            try:
+                if process_snapshot(pid) == record:
+                    signal.pidfd_send_signal(fd, sig)
+            finally:
+                os.close(fd)
+        except (OSError, ValueError):
+            continue
+
+
 def guarded(function):
     try:
         function()

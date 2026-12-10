@@ -17,7 +17,8 @@ the checkout in place after installing.
   QtQuick.Timeline as `qt6-quicktimeline`.
 - **Installer and desktop tools:** Python 3, `hyprctl`, GLib's `gio` and
   `gdbus`, `awww`, `awww-daemon`, pywal (`wal`), `wl-paste`, `wl-copy`,
-  `cliphist`, `grim`, and `slurp`.
+  `cliphist`, `grim`, `slurp`, and Kitty. Install JetBrainsMono Nerd Font
+  Mono to match the bundled terminal profile's typography.
 - **Session services:** a Wayland and D-Bus session, PipeWire with WirePlumber
   for audio, and `xdg-desktop-portal-hyprland` for screen sharing. GPU Screen
   Recorder is optional. Online weather uses `curl`.
@@ -87,6 +88,20 @@ existing copy at `~/.icons/macOS` or downloads and verifies the pinned release
 from [apple_cursor](https://github.com/ful1e5/apple_cursor/releases/tag/v2.0.1).
 Undo restores the previous Hyprland cursor settings through the original
 config and leaves the installed theme available to other apps.
+
+### Terminal and app colors
+
+**Super+Enter** opens Kitty. Its profile uses a non-blinking beam cursor,
+short cursor trails, an animated visual bell, and wallpaper-colored tabs.
+Wallpaper changes update Kitty's included palette and reload Kitty windows
+in the current Hyprland session.
+
+Setup previews the app integrations it detects and writes palette files for
+existing GTK, qt5ct/qt6ct, Vesktop, Foot, and tmux config folders. Helium uses
+the GTK palette when its appearance is set to GTK. Vesktop uses its existing
+system24 base if present. Existing app config files changed during setup
+get a `.before-sonnet` copy. The Hyprland rollback leaves the app theme
+files available. Restore those copies separately to revert app preferences.
 
 After logging in, open **Super+C → System → System Health**. The same checks
 are available with `desktop session health` and `desktop session health --json`.

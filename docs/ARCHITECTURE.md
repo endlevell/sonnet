@@ -498,6 +498,11 @@ record contains the exact previous files or symlinks. System Health invokes
 the session helper on demand and presents a fixed set of status messages and
 recovery steps, without exposing the underlying command output.
 
+Setup seeds the desktop's app palettes from the current pywal cache, then
+the wallpaper helper publishes updates to the matching app configs. Kitty
+keeps its appearance settings and generated colors in separate includes.
+Palette updates reload Kitty windows belonging to the current compositor.
+
 ### Desktop widgets
 
 Widget Editor uses the island's existing shape and content transitions. The

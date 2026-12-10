@@ -93,8 +93,8 @@ def apply(paths, image):
         if not managed:
             from session import refresh
             refresh(paths, config_only=True)
-            from theme.applications import AppTheme
-            AppTheme(paths, palette).apply()
+        from theme.applications import AppTheme
+        AppTheme(paths, palette, managed=bool(managed)).apply()
 
 
 def select(paths, directory):

@@ -30,9 +30,7 @@ hl.bind("SUPER + X", hl.dsp.exec_cmd(sonnet_cli .. " ipc dock toggle"), { descri
 hl.bind("SUPER + F", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle floating" })
 hl.bind("SUPER + SHIFT + F", hl.dsp.window.fullscreen({ action = "toggle", mode = "fullscreen" }), { description = "Toggle fullscreen" })
 hl.bind("SUPER + BackSpace", hl.dsp.window.close(), { description = "Close active window" })
-hl.bind("SUPER + Return", hl.dsp.exec_cmd(
-    "for terminal in xdg-terminal-exec foot kitty alacritty wezterm; do command -v \"$terminal\" >/dev/null && exec \"$terminal\"; done"
-), { description = "Open a terminal" })
+hl.bind("SUPER + Return", hl.dsp.exec_cmd("kitty"), { description = "Open Kitty" })
 hl.bind("SUPER + left", hl.dsp.focus({ monitor = "l" }), { description = "Focus monitor to the left" })
 hl.bind("SUPER + right", hl.dsp.focus({ monitor = "r" }), { description = "Focus monitor to the right" })
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { description = "Drag active window" })

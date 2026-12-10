@@ -33,7 +33,7 @@ install_sonnet() (
     local tool
     local -a dependencies=(git python3)
     if [[ $choice == 1 ]]; then
-        dependencies+=(cargo Hyprland hyprctl qs gio gdbus awww awww-daemon wal wl-paste wl-copy cliphist grim slurp)
+        dependencies+=(cargo Hyprland hyprctl qs gio gdbus awww awww-daemon wal wl-paste wl-copy cliphist grim slurp kitty)
     fi
     local -a missing=()
     for tool in "${dependencies[@]}"; do

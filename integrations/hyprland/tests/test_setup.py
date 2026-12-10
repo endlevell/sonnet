@@ -9,9 +9,58 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common import DesktopError, Paths
 from setup import GENERATED, install, snapshot, undo
+from theme.applications import AppTheme, blend, detected_apps, install_app_themes
 
 
 class TakeoverTest(unittest.TestCase):
+    def test_app_themes_follow_wallpaper_without_creating_unused_app_configs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            config = home / '.config'
+            paths = Paths({'HOME': str(home), 'XDG_CONFIG_HOME': str(config)})
+            originals = {
+                'kitty/kitty.conf': 'map ctrl+shift+t new_tab\n',
+                'foot/foot.ini': 'font=monospace:size=10\n[cursor]\nstyle=beam\n',
+                'tmux/tmux.conf': 'set -g mouse on\n',
+                'gtk-3.0/settings.ini': '[Settings]\ngtk-icon-theme-name=Custom\n',
+                'qt6ct/qt6ct.conf': '[Appearance]\nstyle=Fusion\n',
+                'vesktop/settings/settings.json': '{"enabledThemes":["existing.css"],"customCss":true}\n',
+            }
+            for name, contents in originals.items():
+                path = config / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(contents)
+            (config / 'net.imput.helium').mkdir()
+
+            palette = {
+                'special': {'background': '#102030', 'foreground': '#ffeecc', 'cursor': '#eeddcc'},
+                'colors': {f'color{i}': f'#{i:02x}7788' for i in range(16)},
+                'wallpaper': '', 'alpha': '100',
+            }
+            wal = home / '.cache/wal'
+            wal.mkdir(parents=True)
+            (wal / 'colors.json').write_text(json.dumps(palette))
+            self.assertIn('Helium via GTK', detected_apps(paths))
+            self.assertEqual(install_app_themes(paths), [])
+            for name, contents in originals.items():
+                path = config / name
+                self.assertEqual(path.with_name(path.name + '.before-sonnet').read_text(), contents)
+            self.assertIn('map ctrl+shift+t new_tab', (config / 'kitty/kitty.conf').read_text())
+            self.assertIn('cursor_trail 30', (config / 'kitty/sonnet.conf').read_text())
+            self.assertFalse((config / 'qt5ct').exists())
+            self.assertFalse((config / 'net.imput.helium/Preferences').exists())
+            vesktop = json.loads((config / 'vesktop/settings/settings.json').read_text())
+            self.assertEqual(vesktop['enabledThemes'], ['existing.css', 'sonnet.theme.css'])
+            self.assertTrue(vesktop['customCss'])
+
+            palette['special']['background'] = '#405060'
+            # Refresh the generated files without launching settings daemons or touching live terminals.
+            with patch('theme.applications.shutil.which', return_value=None):
+                self.assertEqual(AppTheme(paths, palette, managed=True).apply(), [])
+            for name in ('kitty/sonnet-colors.conf', 'foot/colors.ini', 'vesktop/themes/sonnet.theme.css'):
+                self.assertIn('405060', (config / name).read_text())
+            self.assertIn(blend('#405060', '#ffeecc', .09), (config / 'tmux/theme.conf').read_text())
+
     def test_takeover_restores_symlink_and_saves_later_edits(self):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)

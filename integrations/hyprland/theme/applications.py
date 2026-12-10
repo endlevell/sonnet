@@ -1,5 +1,6 @@
 """Publish pywal colors through the desktop's existing app theme interfaces."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -9,10 +10,70 @@ import stat
 import subprocess
 import sys
 
-from common import DesktopError, OwnedProcesses, atomic_write, locked
+from common import DesktopError, OwnedProcesses, atomic_write, locked, signal_session_programs
 
 THEME_NAMES = ('SonnetWal-A', 'SonnetWal-B')
 GTK4_BASE = '@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");\n'
+TEMPLATES = Path(__file__).with_name('templates')
+
+
+def config_home(paths):
+    home = Path(paths.env.get('HOME') or Path.home())
+    return Path(paths.env.get('XDG_CONFIG_HOME') or home / '.config')
+
+
+def detected_apps(paths):
+    config = config_home(paths)
+    vesktop = vesktop_config(paths)
+    return ['Kitty', *(label for label, folders in (
+        ('GTK', (config / 'gtk-3.0', config / 'gtk-4.0')),
+        ('Qt', (config / 'qt5ct', config / 'qt6ct')),
+        ('Helium via GTK', (config / 'net.imput.helium', config / 'helium')),
+        ('Vesktop', (vesktop,)), ('Foot', (config / 'foot',)), ('tmux', (config / 'tmux',)),
+    ) if any(folder.is_dir() for folder in folders))]
+
+
+def vesktop_config(paths):
+    location = paths.env.get('VENCORD_USER_DATA_DIR')
+    return Path(location) if location else config_home(paths) / 'vesktop'
+
+
+def backup(path):
+    if path.is_file():
+        original = path.with_name(path.name + '.before-sonnet')
+        if not os.path.lexists(original):
+            shutil.copy2(path, original)
+
+
+def include(path, line, *, first=False, equivalent=None):
+    path = path.resolve()
+    text = path.read_text() if path.is_file() else ''
+    if any(entry.strip() == line or (equivalent and equivalent(entry.strip())) for entry in text.splitlines()):
+        return
+    backup(path)
+    save(path, line + '\n' + text if first else (text.rstrip() + '\n' if text.strip() else '') + line + '\n')
+
+
+def install_app_themes(paths, *, kitty_only=False):
+    import pywal
+
+    home = Path(paths.env.get('HOME') or Path.home())
+    source = Path(paths.env.get('PYWAL_CACHE_DIR') or home / '.cache/wal') / 'colors.json'
+    try:
+        palette = json.loads(source.read_text())
+        colors = [palette['special'][key] for key in ('background', 'foreground', 'cursor')]
+        colors += [palette['colors'][f'color{i}'] for i in range(16)]
+        if not all(re.fullmatch(r'#[a-fA-F0-9]{6}', color) for color in colors):
+            raise ValueError('invalid pywal color')
+    except (OSError, ValueError, KeyError, TypeError):
+        palette = json.loads((Path(pywal.__file__).parent / 'colorschemes/dark/3024.json').read_text())
+    palette.setdefault('wallpaper', '')
+    palette.setdefault('alpha', '100')
+    theme = AppTheme(paths, palette, managed=True, configure=True)
+    if kitty_only:
+        theme.kitty()
+    else:
+        return theme.apply()
 
 
 def save(path, text):
@@ -82,23 +143,35 @@ def readable(color, bg, fg):
 
 
 class AppTheme:
-    def __init__(self, paths, palette):
+    def __init__(self, paths, palette, *, managed=False, configure=False):
         from pywal.export import flatten_colors
 
         self.paths = paths
         self.palette = palette
         home = Path(paths.env.get('HOME') or Path.home())
-        self.config = Path(paths.env.get('XDG_CONFIG_HOME') or home / '.config')
+        self.config = config_home(paths)
         self.data = Path(paths.env.get('XDG_DATA_HOME') or home / '.local/share')
         self.templates = home / '.config/wal/templates'
         # GTK templates and Foot use pywal's real format syntax, including {color.strip}.
         self.format_colors = flatten_colors(palette)
         self.colors = {**palette['special'], **palette['colors']}
+        self.managed = managed
+        self.configure = configure
+        self.apps = detected_apps(paths) if managed else None
+
+    def template(self, name, fallback=None):
+        local = self.templates / name
+        source = local if local.is_file() or not self.managed else TEMPLATES / (fallback or name)
+        return source.read_text().format_map(self.format_colors)
 
     def apply(self):
         failures = []
-        for name, update in (('GTK and Helium', self.gtk), ('Qt', self.qt),
-                             ('Vesktop', self.vesktop), ('Foot', self.foot), ('tmux', self.tmux)):
+        for name, update in (('GTK', self.gtk), ('Qt', self.qt), ('Vesktop', self.vesktop),
+                             ('Foot', self.foot), ('tmux', self.tmux), ('Kitty', self.kitty)):
+            if self.managed and name not in self.apps and (name != 'GTK' or 'Helium via GTK' not in self.apps):
+                continue
+            if not self.managed and name == 'Kitty' and not (self.config / 'kitty/sonnet-colors.conf').is_file():
+                continue
             try:
                 update()
             except (DesktopError, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
@@ -111,7 +184,7 @@ class AppTheme:
         gtk3, gtk4 = (self.config / f'gtk-{version}.0/settings.ini' for version in (3, 4))
         current = current_setting(gtk3, 'gtk-theme-name')
         styles = {
-            version: (self.templates / f'colors-gtk{version}.css').read_text().format_map(self.format_colors)
+            version: self.template(f'colors-gtk{version}.css')
             for version in (3, 4)
         }
         styles[4] = GTK4_BASE + styles[4]
@@ -128,13 +201,21 @@ class AppTheme:
         # A generated Mono symlink in GTK4's user-CSS slot masks live named themes.
         # Save that exact legacy link for rollback and preserve ordinary user CSS.
         override = gtk4.with_name('gtk.css')
-        backup = gtk4.with_name('gtk.css.before-sonnet')
+        override_backup = gtk4.with_name('gtk.css.before-sonnet')
         legacy = {self.data / 'themes' / f'MonoWal-{letter}/gtk-4.0/gtk.css' for letter in ('A', 'B')}
-        if override.is_symlink() and override.resolve() in legacy and not os.path.lexists(backup):
-            override.rename(backup)
+        if override.is_symlink() and override.resolve() in legacy and not os.path.lexists(override_backup):
+            override.rename(override_backup)
 
         for path in (gtk3, gtk4):
+            if self.managed:
+                if not path.parent.is_dir() and 'Helium via GTK' not in self.apps:
+                    continue
+                path = path.resolve()
+                if self.configure:
+                    backup(path)
             settings(path, 'Settings', {'gtk-theme-name': active})
+        if self.configure:
+            return
         if shutil.which('gsettings') and self.paths.env.get('DBUS_SESSION_BUS_ADDRESS'):
             self.command('gsettings', 'set', 'org.gnome.desktop.interface', 'gtk-theme', active)
         if shutil.which('xsettingsd') and self.paths.env.get('DISPLAY'):
@@ -176,7 +257,11 @@ class AppTheme:
             disabled[index] = dim
         for version in (5, 6):
             folder = self.config / f'qt{version}ct'
-            config = folder / f'qt{version}ct.conf'
+            if self.managed and not folder.is_dir():
+                continue
+            config = (folder / f'qt{version}ct.conf').resolve()
+            if self.configure:
+                backup(config)
             def row(group, colors):
                 return f'{group}_colors=' + ', '.join(colors + ([c['color4']] if version == 6 else [])) + '\n'
             palette = ('[ColorScheme]\n' + row('active', active) + row('inactive', active)
@@ -192,8 +277,9 @@ class AppTheme:
             settings(config, 'Appearance', {'color_scheme_path': str(scheme), 'custom_palette': 'true'})
 
     def vesktop(self):
-        base = self.config / 'vesktop/system24.base.css'
-        if not base.is_file():
+        folder = vesktop_config(self.paths)
+        base = folder / 'system24.base.css'
+        if not base.is_file() and not self.managed:
             return
         c = self.colors
         bg, fg = c['background'], c['foreground']
@@ -226,17 +312,48 @@ class AppTheme:
             'reply': 'linear-gradient(to right, color-mix(in srgb, var(--text-3) 8%, transparent) 40%, transparent)',
             'reply-hover': 'linear-gradient(to right, color-mix(in srgb, var(--text-3) 12%, transparent) 40%, transparent)',
         })
-        location = self.paths.env.get('VENCORD_USER_DATA_DIR')
-        themes = Path(location) / 'themes' if location else self.config / 'vesktop/themes'
-        css = base.read_text() + '\n/* Wallpaper palette */\n:root, .theme-dark, .theme-light {\n'
-        css += ''.join(f'    --{name}: {value};\n' for name, value in variables.items()) + '}\n'
-        save(themes / 'system24.theme.css', css)
+        name = 'system24.theme.css' if base.is_file() else 'sonnet.theme.css'
+        css = base.read_text() if base.is_file() else '/** @name Sonnet */\n'
+        if not base.is_file():
+            variables = {
+                'background-primary': bg, 'background-secondary': blend(bg, fg, .05),
+                'background-tertiary': blend(bg, fg, .09), 'background-floating': blend(bg, fg, .12),
+                'background-base-lowest': bg, 'background-base-lower': blend(bg, fg, .05),
+                'background-base-low': blend(bg, fg, .09), 'text-normal': visible(fg),
+                'text-muted': visible(blend(bg, fg, .62)), 'brand-500': visible(c['color4']),
+            }
+        css += '\n:root, .theme-dark, .theme-light {\n'
+        css += ''.join(f'    --{key}: {value};\n' for key, value in variables.items()) + '}\n'
+        target = folder / 'themes' / name
+        if self.configure:
+            backup(target)
+        save(target, css)
+        if self.configure:
+            config = (folder / 'settings/settings.json').resolve()
+            data = json.loads(config.read_text()) if config.is_file() else {}
+            if not isinstance(data, dict):
+                raise ValueError('Vesktop settings must be a JSON object.')
+            themes = data.setdefault('enabledThemes', [])
+            if not isinstance(themes, list):
+                raise ValueError('Vesktop enabledThemes must be a list.')
+            if name not in themes:
+                themes.append(name)
+                backup(config)
+                save(config, json.dumps(data, indent=2) + '\n')
 
     def foot(self):
         from pywal.sequences import create_sequences
 
-        save(self.config / 'foot/colors.ini',
-             (self.templates / 'colors-foot.ini').read_text().format_map(self.format_colors))
+        folder = self.config / 'foot'
+        target = folder / 'colors.ini'
+        if self.configure:
+            backup(target)
+        save(target, self.template('colors-foot.ini'))
+        if self.configure:
+            include(folder / 'foot.ini', f'include={target}', first=True,
+                    equivalent=lambda entry: entry.partition('=')[0].strip() == 'include'
+                    and entry.partition('=')[2].strip().endswith('/foot/colors.ini'))
+            return
         # Send OSC output to the slave sides of this session's real Foot PTYs.
         signature = f'HYPRLAND_INSTANCE_SIGNATURE={self.paths.signature}'.encode()
         sequences = create_sequences(self.palette).encode()
@@ -272,7 +389,7 @@ class AppTheme:
 
     def tmux(self):
         template = self.config / 'tmux/theme.template.conf'
-        if not template.is_file():
+        if not template.is_file() and not self.managed:
             return
         palette = dict(self.colors)
         bg, fg = palette['background'], palette['foreground']
@@ -283,7 +400,15 @@ class AppTheme:
         palette.update(surface=blend(bg, fg, .09), muted=blend(bg, fg, .65),
                        line=blend(bg, fg, .22), selection=blend(bg, palette['color4'], .25))
         config = self.config / 'tmux/theme.conf'
-        save(config, template.read_text().format_map(palette))
+        source = template if template.is_file() else TEMPLATES / 'tmux.conf'
+        if self.configure:
+            backup(config)
+        save(config, source.read_text().format_map(palette))
+        if self.configure:
+            escaped = str(config).replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$')
+            include(config.with_name('tmux.conf'), f'source-file "{escaped}"',
+                    equivalent=lambda entry: entry.startswith('source-file ') and entry.rstrip('"').endswith('/tmux/theme.conf'))
+            return
         if not shutil.which('tmux'):
             return
         sockets = set()
@@ -299,6 +424,35 @@ class AppTheme:
             except (FileNotFoundError, subprocess.CalledProcessError):
                 # The server may have stopped after enumeration.
                 continue
+
+    def kitty(self):
+        folder = self.config / 'kitty'
+        colors = self.colors
+        background, foreground = colors['background'], colors['foreground']
+        accent = readable(colors['color4'], background, foreground)
+        palette = {
+            'background': background, 'foreground': foreground, 'cursor': colors['cursor'],
+            'cursor_text_color': background, 'cursor_trail_color': accent,
+            'selection_background': foreground, 'selection_foreground': background,
+            'active_tab_background': accent,
+            'active_tab_foreground': readable(background, accent, foreground),
+            'inactive_tab_background': blend(background, foreground, .08),
+            'inactive_tab_foreground': foreground, 'tab_bar_background': background,
+            'active_border_color': accent, 'inactive_border_color': blend(background, foreground, .18),
+            'visual_bell_color': blend(background, accent, .25), 'url_color': colors['color6'],
+        }
+        palette.update((f'color{i}', colors[f'color{i}']) for i in range(16))
+        target = folder / 'sonnet-colors.conf'
+        if self.configure:
+            backup(target)
+            backup(folder / 'sonnet.conf')
+        changed = save(target, ''.join(f'{key} {value}\n' for key, value in palette.items()))
+        if self.configure:
+            style = (TEMPLATES / 'kitty.conf').read_text()
+            save(folder / 'sonnet.conf', style + '\ninclude sonnet-colors.conf\n')
+            include(folder / 'kitty.conf', 'include sonnet.conf')
+        elif changed and self.paths.signature and self.paths.display:
+            signal_session_programs(self.paths, ('kitty',), signal.SIGUSR1)
 
     def command(self, *argv):
         subprocess.run(argv, env=self.paths.env, check=True, timeout=4,
