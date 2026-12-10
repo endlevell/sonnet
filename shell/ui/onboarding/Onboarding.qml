@@ -271,18 +271,29 @@ Item {
     }
     SequentialAnimation {
         id: look
-        NumberAnimation { target: root; property: "gazeX"; to: -1; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.InOutSine }
-        PauseAnimation { duration: root.ms(Motion.onboarding.hold) }
-        NumberAnimation { target: root; property: "gazeX"; to: 1; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.InOutSine }
-        NumberAnimation { target: root; property: "blink"; to: 1; duration: root.ms(Motion.onboarding.blink); easing.type: Easing.InQuad }
-        NumberAnimation { target: root; property: "blink"; to: 0; duration: root.ms(Motion.onboarding.blink); easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "gazeX"; to: -1; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.OutCubic }
         PauseAnimation { duration: root.ms(Motion.onboarding.hold) }
         ParallelAnimation {
-            NumberAnimation { target: root; property: "gazeX"; to: 0; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.InOutSine }
-            NumberAnimation { target: root; property: "gazeY"; to: -1; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.InOutSine }
+            NumberAnimation { target: root; property: "gazeX"; to: 1; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.InOutCubic }
+            SequentialAnimation {
+                PauseAnimation { duration: root.ms(Motion.onboarding.glance * 0.23) }
+                NumberAnimation { target: root; property: "blink"; to: 1; duration: root.ms(Motion.onboarding.blink * 0.65); easing.type: Easing.InQuad }
+                NumberAnimation { target: root; property: "blink"; to: 0; duration: root.ms(Motion.onboarding.blink * 1.35); easing.type: Easing.OutCubic }
+            }
         }
-        NumberAnimation { target: root; property: "gazeY"; to: 0; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.InOutSine }
-        NumberAnimation { target: root; property: "smile"; to: 1; duration: root.ms(Motion.onboarding.smile); easing.type: Easing.InOutSine }
+        PauseAnimation { duration: root.ms(Motion.onboarding.hold) }
+        ParallelAnimation {
+            NumberAnimation { target: root; property: "gazeX"; to: 0.18; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.OutCubic }
+            NumberAnimation { target: root; property: "gazeY"; to: -1; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.OutCubic }
+        }
+        ParallelAnimation {
+            NumberAnimation { target: root; property: "gazeX"; to: 0; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.OutCubic }
+            NumberAnimation { target: root; property: "gazeY"; to: 0; duration: root.ms(Motion.onboarding.glance); easing.type: Easing.InOutSine }
+            SequentialAnimation {
+                PauseAnimation { duration: root.ms(Motion.onboarding.glance * 0.45) }
+                NumberAnimation { target: root; property: "smile"; to: 1; duration: root.ms(Motion.onboarding.smile); easing.type: Easing.InOutSine }
+            }
+        }
         PauseAnimation { duration: root.ms(Motion.onboarding.smileHold) }
         onFinished: {
             if (root.frame.width > 0 && root.frame.screen === root.targetScreen?.name && root.frame.compact) {
