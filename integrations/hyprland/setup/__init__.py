@@ -2,6 +2,7 @@
 from base64 import b64decode, b64encode
 import hashlib
 import json
+import os
 import re
 import shlex
 import stat
@@ -72,6 +73,8 @@ def preview(paths, files):
     for name in FILES:
         path = paths.root / name
         print(('Back up and replace' if path.exists() or path.is_symlink() else 'Create'), path)
+    link = cli_path(paths)
+    print(('Keep existing' if link.exists() or link.is_symlink() else 'Link'), link)
     theme = cursor.location(paths)
     print(('Reuse' if cursor.ready(theme) else 'Install'), f'{cursor.THEME} cursor ({cursor.SIZE} px) at', theme)
     print('Wallpaper palette integrations:', ', '.join(detected_apps(paths)))
@@ -104,6 +107,10 @@ def snapshot(path):
     if not stat.S_ISREG(mode):
         raise DesktopError(f'Expected a regular file or symlink at {path}.')
     return {'bytes': b64encode(path.read_bytes()).decode('ascii'), 'mode': stat.S_IMODE(mode)}
+
+
+def cli_path(paths):
+    return Path(paths.env.get('HOME', str(Path.home()))) / '.local/bin/sonnet'
 
 
 def restore(path, saved):
@@ -145,7 +152,7 @@ def install(paths, journal):
         raise DesktopError('Sonnet is already installed or setup was interrupted. Run setup undo before reinstalling.')
     need('Hyprland', 'hyprctl', 'qs', 'gio', 'gdbus', 'awww', 'awww-daemon', 'wal',
          'wl-paste', 'wl-copy', 'cliphist', 'grim', 'slurp', 'kitty')
-    if not BINARY.is_file():
+    if not BINARY.is_file() or not os.access(BINARY, os.X_OK):
         raise DesktopError('Build Sonnet with cargo build --release --bins first.')
     files = profile(paths)
     verify(paths, files)
@@ -153,14 +160,26 @@ def install(paths, journal):
     cursor.install(paths)
     deployed = {name: {'bytes': b64encode(value.encode()).decode('ascii'), 'mode': 0o600}
                 for name, value in files.items()}
+    link = cli_path(paths)
     manifest = {'previous': previous, 'deployed': deployed}
+    if not link.exists() and not link.is_symlink():
+        manifest['cli_link'] = str(BINARY)
     atomic_write(journal, json.dumps(manifest).encode())
     try:
         for name in (GENERATED, 'xdph.conf', 'hyprland.lua'):
             restore(paths.root / name, deployed[name])
+        if 'cli_link' in manifest:
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(BINARY)
     except (OSError, DesktopError):
         undo(paths, journal)
         raise
+    if 'cli_link' in manifest:
+        print('Linked the Sonnet CLI at', link)
+        if str(link.parent) not in paths.env.get('PATH', '').split(os.pathsep):
+            print('Add ~/.local/bin to PATH to run sonnet by name.')
+    else:
+        print('Kept the existing CLI entry at', link)
     failures = install_app_themes(paths)
     if failures:
         print('Some app palettes could not be installed:', ', '.join(failures), file=sys.stderr)
@@ -182,6 +201,9 @@ def undo(paths, journal):
         print('Saved post-install edits:', saved.name)
     for name in FILES:
         restore(paths.root / name, manifest['previous'][name])
+    link = cli_path(paths)
+    if link.is_symlink() and str(link.readlink()) == manifest.get('cli_link'):
+        link.unlink()
     journal.unlink()
     print('Restored the previous Hyprland configuration for the next login.')
 

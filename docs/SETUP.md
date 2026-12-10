@@ -77,6 +77,10 @@ install.
 After confirmation, the installer builds Sonnet, places the checkout in
 `${XDG_DATA_HOME:-$HOME/.local/share}/sonnet/checkout`, and runs the standard
 setup. That checkout contains the shell, assets, and tools used at login.
+Setup links the built CLI at `~/.local/bin/sonnet` and keeps any existing entry
+at that path. With `~/.local/bin` on your PATH, you can run `sonnet` from any
+directory. Setup undo removes the link it created if it still points at that
+install's binary.
 If setup stops after placing the checkout, continue from that directory using
 the manual steps below.
 

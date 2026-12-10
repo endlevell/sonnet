@@ -72,6 +72,7 @@ class TakeoverTest(unittest.TestCase):
             (theme / 'cursors/left_ptr').write_bytes(b'existing pointer')
             original = base / 'old.lua'
             original.write_text('-- original\n')
+            original.chmod(0o700)
             main = paths.root / 'hyprland.lua'
             main.symlink_to(original)
             portal = paths.root / 'xdph.conf'
@@ -79,9 +80,12 @@ class TakeoverTest(unittest.TestCase):
             portal.write_text(prior)
             portal.chmod(0o640)
             journal = base / 'state/backup.json'
+            cli = base / '.local/bin/sonnet'
+            cli.parent.mkdir(parents=True)
 
             with patch('setup.need'), patch('setup.verify'), patch('setup.BINARY', original):
                 install(paths, journal)
+                self.assertEqual(cli.readlink(), original)
                 with self.assertRaises(DesktopError):
                     install(paths, journal)
             self.assertFalse(main.is_symlink())
@@ -95,6 +99,7 @@ class TakeoverTest(unittest.TestCase):
             edited = snapshot(main)
 
             undo(paths, journal)
+            self.assertFalse(cli.is_symlink())
             self.assertEqual(main.readlink(), original)
             self.assertEqual(portal.read_text(), prior)
             self.assertEqual(portal.stat().st_mode & 0o777, 0o640)
@@ -102,12 +107,20 @@ class TakeoverTest(unittest.TestCase):
             saved, = journal.parent.glob('uninstall-edits-*.json')
             self.assertEqual(json.loads(saved.read_bytes())['hyprland.lua'], edited)
 
+            cli.symlink_to(base / 'existing-sonnet')
+            with patch('setup.need'), patch('setup.verify'), patch('setup.BINARY', original):
+                install(paths, journal)
+            self.assertEqual(cli.readlink(), base / 'existing-sonnet')
+            undo(paths, journal)
+            self.assertEqual(cli.readlink(), base / 'existing-sonnet')
+
     def test_preflight_failure_leaves_existing_configuration_intact(self):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
             paths = Paths({'HYPR_CONFIG_ROOT': str(base)})
             main = base / 'hyprland.lua'
             main.write_text('-- original\n')
+            main.chmod(0o700)
             journal = base / 'backup.json'
             with patch('setup.need'), patch('setup.BINARY', main), patch(
                     'setup.verify', side_effect=DesktopError('invalid configuration')):
