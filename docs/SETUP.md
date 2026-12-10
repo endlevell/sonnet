@@ -7,9 +7,10 @@ workspace shortcuts, audio keys, and permissive monitor auto-detection.
 
 ## Prerequisites
 
-Start with a working Void Linux Hyprland session supporting native Lua config.
-Build from source with Rust 1.88+ and a C compiler for vendored Lua 5.4. Keep
-the checkout in place after installing.
+Sonnet needs Hyprland with native Lua config support, Rust 1.88+, and a C
+compiler for vendored Lua 5.4. The quick installer detects Arch-based, Void,
+Debian/Ubuntu-based, Fedora, and openSUSE systems. Keep the checkout in place
+after installing.
 
 - **Renderer:** QuickShell 0.3.2+ on Qt 6.10+, with QtQuick, QtQuick.Effects,
   QtQuick.Timeline, Qt.labs.folderlistmodel, the Qt SVG image plugin, and the
@@ -23,7 +24,8 @@ the checkout in place after installing.
   for audio, and `xdg-desktop-portal-hyprland` for screen sharing. GPU Screen
   Recorder is optional. Online weather uses `curl`.
 
-Setup is per-user. Use XBPS or your usual package sources for missing dependencies.
+The desktop profile is installed per-user. Manual setup and other distributions
+require installing dependencies through your usual package sources.
 Check the system with:
 
 ```sh
@@ -44,10 +46,33 @@ From a TTY with Hyprland closed, run:
 curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/refs/heads/main/install.sh | bash
 ```
 
-The command needs `curl`, `git`, and an interactive terminal. Choose
-**Preview changes** to see which files Sonnet would replace, or choose
-**Install Sonnet** to review the same changes and confirm the install.
-Pressing Enter at the confirmation cancels.
+The command needs `curl`, Bash, and an interactive terminal. To install packages,
+use a desktop account with `sudo` or `doas` access.
+
+- **Install Sonnet** lists missing packages before invoking the package manager.
+  On Arch this includes a full pacman upgrade if repository packages are needed.
+  When `wal` is missing, the installer shows the AUR recipe for `python-pywal16`
+  and asks before building it as your user and installing the resulting package.
+  On Void it uses XBPS. Hyprland and its portal must already be installed if
+  your configured Void repositories do not provide them.
+- For Debian and Ubuntu derivatives, Fedora, and openSUSE, the installer uses
+  APT, DNF, or Zypper respectively. The preflight needs current repository
+  metadata and compatible packages: Hyprland 0.56+, QuickShell 0.3.2+, and Qt
+  6.10+. Older releases can lack these versions, including Debian stable with
+  older backports. The installer keeps your existing repository configuration.
+  It can build a pinned awww release with Rust 1.89+ and install a verified
+  Pywal16 wheel inside the checkout when those tools are unavailable.
+- On NixOS and image-based Fedora systems, provision dependencies through the
+  system configuration or image layer before running the installer. The
+  installer checks the tools already available on these systems.
+- **Preview changes** needs Git and Python 3. It displays the proposed profile
+  changes without installing packages or editing your configuration.
+
+After checking packages, the installer previews the profile changes and requests
+confirmation before building Sonnet. Pressing Enter at a confirmation cancels.
+Packages already installed through the package manager remain installed if you
+cancel the profile step. GPU Screen Recorder is optional and stays a separate
+install.
 
 After confirmation, the installer builds Sonnet, places the checkout in
 `${XDG_DATA_HOME:-$HOME/.local/share}/sonnet/checkout`, and runs the standard

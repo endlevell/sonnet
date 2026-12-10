@@ -1,4 +1,5 @@
 /target/
+/.sonnet-tools/
 __pycache__/
 
 # Local development notes and review material

@@ -35,6 +35,9 @@ def profile(paths):
     config = config_home(paths)
     qt_platform = next((f'hl.env("QT_QPA_PLATFORMTHEME", "qt{version}ct")' for version in (6, 5)
                         if (config / f'qt{version}ct').is_dir()), '')
+    tools = CHECKOUT / '.sonnet-tools/bin'
+    tools_path = (f'hl.env("PATH", {lua(str(tools) + ":")} .. (os.getenv("PATH") or "/usr/bin"))'
+                  if tools.is_dir() else '')
     source = HEADER + '\n'.join((
         f'local root = {lua(str(paths.root))}',
         'package.path = root .. "/?.lua;" .. package.path',
@@ -42,6 +45,7 @@ def profile(paths):
         f'hl.env("SONNET_DESKTOP_ROOT", {lua(str(CHECKOUT))})',
         'hl.env("TERMINAL", "kitty")',
         qt_platform,
+        tools_path,
         f'hl.env("XCURSOR_THEME", {lua(cursor.THEME)})',
         f'hl.env("XCURSOR_SIZE", {lua(str(cursor.SIZE))})',
         f'local sonnet_desktop = {lua(shlex.quote(str(desktop)))}',

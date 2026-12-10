@@ -32,9 +32,9 @@ Wallpaper-derived colors carry across the desktop, from the dock to the lock scr
 ## Installation
 
 Sonnet's full desktop setup has been tested on **Void Linux** with native Lua
-Hyprland. You'll need **Rust 1.88+**, a C compiler, and **QuickShell 0.3.2+** on
-**Qt 6.10+**. See the [setup guide](docs/SETUP.md#prerequisites) for the Qt modules
-and desktop tools.
+Hyprland. The installer supports package setup on **Arch-based Linux, Void,
+Debian/Ubuntu-based Linux, Fedora, and openSUSE** with compatible repositories.
+See the [setup guide](docs/SETUP.md#prerequisites) for release requirements.
 
 From a TTY with Hyprland closed, run:
 
@@ -42,9 +42,9 @@ From a TTY with Hyprland closed, run:
 curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/refs/heads/main/install.sh | bash
 ```
 
-Choose **Install Sonnet** or **Preview changes** in the terminal menu. The
-installer lists the affected files and asks before building Sonnet and applying
-the profile. Log back in after installing, then open
+Choose **Install Sonnet** or **Preview changes** in the terminal menu. Install
+shows the package list before running the package manager. It then previews the
+profile changes and asks before applying them. Log back in after installing, then open
 **Super+C → System → System Health** to check the running services.
 The [setup guide](docs/SETUP.md) also covers manual installation and rollback.
 
