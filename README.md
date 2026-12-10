@@ -19,10 +19,6 @@ The island shows the time, weather, and battery at a glance, then expands into
 the launcher, media controls, and other desktop tools as you need them.
 Wallpaper-derived colors carry across the desktop, from the dock to the lock screen.
 
-<p align="center">
-  <img src="docs/images/control-center.png" width="360" alt="Sonnet’s expanded Control Center showing network and Bluetooth controls, sliders for brightness and sound, and a sample notification">
-</p>
-
 ## Features
 
 | Area | What you can do |
@@ -40,25 +36,16 @@ Hyprland. You'll need **Rust 1.88+**, a C compiler, and **QuickShell 0.3.2+** on
 **Qt 6.10+**. See the [setup guide](docs/SETUP.md#prerequisites) for the Qt modules
 and desktop tools.
 
-```sh
-git clone https://github.com/endlevell/sonnet.git
-cd sonnet
-cargo build --release --bins
-./integrations/hyprland/desktop session health
-./integrations/hyprland/desktop setup preview
-```
-
-After reviewing the preview, run the installer from a TTY with Hyprland closed.
+From a TTY with Hyprland closed, run:
 
 ```sh
-./integrations/hyprland/desktop setup install
+curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/main/install.sh | bash
 ```
 
-Setup backs up the affected Hyprland files and installs Sonnet's startup,
-shortcuts, and screen-share integration for your usual Hyprland login.
-Keep the checkout in place and log back in to start Sonnet.
-Open **Super+C → System → System Health** to check the running services.
-To restore your previous setup, use [`setup undo`](docs/SETUP.md#restore-the-previous-setup).
+The installer clones and builds Sonnet, backs up the affected Hyprland files,
+and installs the profile for your usual login. Log back in, then open
+**Super+C → System → System Health** to check the running services.
+The [setup guide](docs/SETUP.md) also covers manual installation and rollback.
 
 ## Shortcuts
 
@@ -84,6 +71,7 @@ Use **Super+C** to open Settings and **Ctrl+F** to find a preference. Settings
 are stored in `$XDG_CONFIG_HOME/sonnet/settings.json` (usually
 `~/.config/sonnet/settings.json`) and can be edited live. Put wallpapers in
 `~/Pictures/Wallpaper` and set your weather location under **Clock & Date**.
+Run the commands below from your [Sonnet checkout](docs/SETUP.md#quick-install).
 
 ```sh
 ./target/release/sonnet status

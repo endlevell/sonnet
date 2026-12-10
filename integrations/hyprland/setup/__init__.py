@@ -115,9 +115,14 @@ def verify(paths, files):
         source = files['hyprland.lua'].replace(f'local root = {lua(str(paths.root))}', f'local root = {lua(str(base))}', 1)
         atomic_write(base / 'hyprland.lua', source.encode())
         atomic_write(base / GENERATED, files[GENERATED].encode())
+        env = paths.env.copy()
+        if not env.get('XDG_RUNTIME_DIR'):
+            runtime = base / 'runtime'
+            runtime.mkdir(mode=0o700)
+            env['XDG_RUNTIME_DIR'] = str(runtime)
         try:
             result = subprocess.run(['Hyprland', '--verify-config', '-c', str(base / 'hyprland.lua')],
-                                    env=paths.env, capture_output=True, text=True, timeout=15)
+                                    env=env, capture_output=True, text=True, timeout=15)
         except subprocess.TimeoutExpired as error:
             raise DesktopError('Hyprland config verification timed out.') from error
         if result.returncode:

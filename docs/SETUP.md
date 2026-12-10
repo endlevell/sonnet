@@ -35,7 +35,30 @@ Recorder is optional. See the [Recorder guide](RECORDER.md) for capture support
 and permissions and the [Lock Screen guide](LOCK_SCREEN.md) for authenticating
 and integrating automatic idle locking.
 
-## Install and verify
+## Quick install
+
+From a TTY with Hyprland closed, run:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/main/install.sh | bash
+```
+
+The command needs `curl` and `git` in addition to the prerequisites above.
+It clones Sonnet to `${XDG_DATA_HOME:-$HOME/.local/share}/sonnet/checkout`,
+builds it there, and runs the standard installer. That checkout contains
+the shell, assets, and tools used at login. If setup stops after cloning,
+continue from that checkout using the manual steps below.
+
+## Manual install
+
+Clone the repository and build it if needed.
+
+```sh
+git clone https://github.com/endlevell/sonnet.git
+cd sonnet
+cargo build --locked --release --bins
+```
+
 
 Run the installer from the checkout. It is best to deploy from a TTY with
 Hyprland closed because a running compositor may reload changed config files.
@@ -68,6 +91,9 @@ The report includes check names, statuses, and suggested repairs. It omits raw
 process output, personal paths, and user content.
 
 ## Restore the previous setup
+
+Run this from your Sonnet checkout. For quick installs, that directory is
+`${XDG_DATA_HOME:-$HOME/.local/share}/sonnet/checkout`.
 
 ```sh
 ./integrations/hyprland/desktop setup undo
