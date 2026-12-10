@@ -7,6 +7,7 @@ FocusScope {
     id: root
     property string error: ""
     property int selected: 0
+    readonly property real tileWidth: (width - Tokens.captureInset * 2 - Tokens.captureGap * 2) / 3
     signal chosen(string mode)
     signal dismissed()
     focus: true
@@ -49,7 +50,7 @@ FocusScope {
                 id: tile
                 required property int index
                 required property var modelData
-                width: (root.width - Tokens.captureInset * 2 - Tokens.captureGap * 2) / 3
+                width: root.tileWidth
                 height: Tokens.captureTileHeight
                 text: modelData.label
                 focusPolicy: Qt.NoFocus
@@ -64,17 +65,6 @@ FocusScope {
                     radius: Tokens.radiusMedium
                     color: tile.down ? Theme.surfaceHighest : tile.selected ? Theme.surfaceRaised : Theme.surface
                     Behavior on color { ColorAnimation { duration: Motion.captureTileTransition } }
-                    Rectangle {
-                        anchors.top: parent.top
-                        anchors.topMargin: Tokens.grid
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: Tokens.captureMark
-                        height: Tokens.hairline
-                        radius: height / 2
-                        color: Theme.accent
-                        opacity: tile.selected ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Motion.captureTileTransition } }
-                    }
                 }
                 contentItem: Item {
                     Column {
@@ -111,6 +101,19 @@ FocusScope {
                     }
                 }
             }
+        }
+    }
+
+    Rectangle {
+        x: tiles.x + root.selected * (root.tileWidth + Tokens.captureGap) + (root.tileWidth - width) / 2
+        y: tiles.y + Tokens.grid
+        width: Tokens.captureMark
+        height: Tokens.hairline
+        radius: height / 2
+        color: Theme.accent
+        Behavior on x {
+            enabled: !Motion.reducedMotion
+            NumberAnimation { duration: Motion.captureTileTransition; easing.type: Motion.incomingEasing }
         }
     }
 

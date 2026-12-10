@@ -42,6 +42,7 @@ ShellRoot {
             return JSON.stringify({
                 mode: island.mode, width: island.width, height: island.height,
                 moving: island.transitioning, dragging: desktopWidgets.dragging, settling: desktopWidgets.settling,
+                dropProgress: desktopWidgets.dropProgress,
                 closingOutputs: desktopWidgets.closingOutputs,
                 target: desktopWidgets.targetBox, screens: Quickshell.screens.map(screen =>
                     ({name:screen.name, x:screen.x, y:screen.y, width:screen.width, height:screen.height})),

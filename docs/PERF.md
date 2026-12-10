@@ -1355,3 +1355,12 @@ RSS and 1.37% CPU for QuickShell.
 An eight-second nested Hyprland sample after exercising the Keybinds page
 measured 7,408 KiB RSS and 0.00% CPU for the daemon, and 397,996 KiB RSS and
 0.00% CPU for QuickShell. Binding queries are on demand.
+
+After adding widget drop and resize settling, the eight-second idle widget
+fixture measured 6,984 KiB for the daemon and 454,944 KiB for QuickShell.
+Both recorded 0.00% CPU. The drop animation only runs on release.
+In nested Hyprland at 60 Hz, Area, Window, and Fullscreen each showed
+11 intermediate island width samples over a roughly 480 ms retract before
+saving. Direct Area kept the Control Center open and Reduced Motion saved
+without a spatial retract. The width sample count measures intermediate
+geometry changes.

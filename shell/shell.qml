@@ -460,7 +460,11 @@ ShellRoot {
                 overviewWidth: Math.min(islandSurface.overviewWidth,
                     islandSurface.width - (Tokens.windowPadding + Motion.horizontalHeadroom) * 2)
                 overviewHeight: islandSurface.overviewHeight
-                onTransitioningChanged: if (!transitioning) Qt.callLater(shell.releaseOverviewOutput)
+                onTransitioningChanged: {
+                    if (transitioning) return;
+                    Qt.callLater(shell.releaseOverviewOutput);
+                    if (capture.awaitingFrame) island.Window.window?.update();
+                }
                 onOverviewTransitionChanged: if (!overviewTransition) Qt.callLater(shell.releaseOverviewOutput)
                 desktopTools: Daemon.islandState === "desktop"
                 picker: Daemon.islandState === "picker" && !!Daemon.picker && !sessionLock.active
@@ -500,7 +504,7 @@ ShellRoot {
                 onCaptureRequested: mode => capture.choose(mode)
                 powerMenu: Daemon.islandState === "power-menu"
                 powerSnapshot: Daemon.power
-                reducedMotion: Motion.reducedMotion || !islandSurface.visible || capture.compactFrame
+                reducedMotion: Motion.reducedMotion || !islandSurface.visible
                 timeText: Daemon.clockTime
                 temperatureText: Daemon.temperature
                 locationText: Daemon.weatherLocation

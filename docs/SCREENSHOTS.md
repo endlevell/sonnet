@@ -13,9 +13,9 @@ Left/Right and Enter. Press **Super+Shift+S** to start dragging an area immediat
 The island stays visible during selection. To capture Control Center, Media,
 or another open page, leave it open, press **Super+Shift+S**, and drag around
 it. The direct shortcut preserves the page when you save or cancel.
-Escape or right-click cancels selection. The chooser replaces the island
-while it is open, and area or fullscreen captures from the chooser omit
-its controls. The selection overlay closes before capture. Successful
+Escape or right-click cancels selection. When a capture is confirmed, the
+chooser retracts with the usual island motion. Capture waits for the compact
+island to be presented and the selection overlay to close. Successful
 captures in all three modes play the same shutter over the saved bounds.
 At normal speed, the 510 ms sequence eases closed, pauses briefly, and
 eases open. Reduced motion uses a 220 ms outline pulse.

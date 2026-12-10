@@ -142,7 +142,7 @@ Scope {
         awaitingLayers = selectionOverlays.instances.filter(panel => panel.backingWindowVisible).length;
         // A frame move and a screencopy request travel over different Wayland
         // connections. Let the compositor process the first compact buffer.
-        framesBeforeCapture = !direct && source.mode !== "window" && islandMapped ? 2 : 0;
+        framesBeforeCapture = !direct && islandMapped ? 2 : 0;
         pendingSource = source;
         pending = ++nextRequest;
         captureBox = rect;
@@ -212,7 +212,8 @@ Scope {
 
     Timer {
         id: captureDeadline
-        interval: Motion.captureFrameTimeout
+        interval: Motion.captureFrameTimeout + (root.awaitingFrame && !Motion.reducedMotion
+            ? Math.round(Motion.captureRetractBudget / Math.min(1, Motion.timeScale)) : 0)
         onTriggered: {
             if (root.awaitingFrame) {
                 root.fail("The island frame was unavailable. Try again.");

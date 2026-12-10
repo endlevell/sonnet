@@ -219,6 +219,7 @@ QtObject {
     readonly property real clipboardTabDamping: Settings.values["motion.clipboardTabDamping"] ?? 0.46
 
     readonly property int captureFrameTimeout: Settings.values["motion.captureFrameTimeout"] ?? 500
+    readonly property int captureRetractBudget: 900
     readonly property int captureShutter: Settings.values["motion.captureShutter"] ?? 510
     readonly property int captureReducedShutter: Settings.values["motion.captureReducedShutter"] ?? 220
     readonly property real captureShutterClose: Settings.values["motion.captureShutterClose"] ?? 0.36
@@ -228,6 +229,8 @@ QtObject {
     readonly property real captureBladeOpacity: Settings.values["motion.captureBladeOpacity"] ?? 0.82
     readonly property int captureTileTransition: Settings.values["motion.captureTileTransition"] ?? 150
     readonly property real captureTilePressScale: Settings.values["motion.captureTilePressScale"] ?? 0.97
+    readonly property int widgetSettleDuration: 240
+    readonly property real widgetDragScale: 1.06
 
     readonly property int settingsPanelIn: Math.round((reducedMotion ? 120 : 400) / timeScale)
     readonly property int settingsPanelOut: Math.round((reducedMotion ? 95 : 245) / timeScale)

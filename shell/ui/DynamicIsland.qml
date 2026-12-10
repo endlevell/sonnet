@@ -267,21 +267,12 @@ T.Control {
         if (!ready) return;
         if (mode !== "launch-progress") launchHold.stop();
         if (mode === "notification") Qt.callLater(announceNotification);
-        if (captureFrame) {
-            retract.stop();
-            // Let reducedMotion disable the behaviors before assigning their targets.
-            Qt.callLater(settleCaptureFrame);
-            return;
-        }
         const returningToMedia = mode === "media-glance" && restingHeight > Tokens.mediaGlanceHeight;
         if (!retract.defer((mode === "compact" && shapeMode !== "compact") || returningToMedia, shapeMoving, reducedMotion))
             shapeMode = mode;
     }
-    function settleCaptureFrame(): void {
-        if (captureFrame) shapeMode = mode;
-    }
     onReducedMotionChanged: {
-        if (ready && reducedMotion && !captureFrame) {
+        if (ready && reducedMotion) {
             retract.stop();
             shapeMode = mode;
         }

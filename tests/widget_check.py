@@ -58,6 +58,7 @@ def main():
                 probe("drag", "clock")
                 assert view()["dragging"]
                 probe("drop", screen["x"] + 393, screen["y"] + 520)
+                wait_for(lambda: 0 < view()["dropProgress"] < 1, "intermediate widget drop frame")
                 placed = wait_for(lambda: (state if len((state := view())["layout"]) == 1
                                            and not state["editRequest"] else None), "snapped placement")
                 clock, = placed["layout"]
@@ -74,6 +75,7 @@ def main():
                 resized = wait_for(lambda: (state if (state := view())["layout"][0]["w"] > clock["w"]
                                             and not state["editRequest"] else None), "resize")
                 assert resized["layout"][0]["h"] > clock["h"]
+                wait_for(lambda: not view()["settling"], "resize settles before undo")
                 probe("undo")
                 wait_for(lambda: view()["layout"] == [clock], "undo resize")
                 probe("add", "music")

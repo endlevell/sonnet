@@ -156,8 +156,11 @@ PanelWindow {
         }
 
         Rectangle {
+            id: dropGuide
             readonly property rect box: window.editor.targetBox
-            visible: window.carrying && !window.editor.settling && !window.editor.resizing
+            readonly property bool tracking: window.carrying && !window.editor.settling
+            visible: opacity > 0
+            opacity: tracking ? 1 : 0
             x: box.x
             y: box.y
             width: box.width
@@ -166,6 +169,18 @@ PanelWindow {
             border.width: Tokens.hairline
             border.color: Theme.accent
             color: Qt.alpha(Theme.accent, 0.12)
+            Behavior on opacity {
+                enabled: !Motion.reducedMotion
+                NumberAnimation { duration: Motion.controlFeedbackDuration; easing.type: Motion.incomingEasing }
+            }
+            Behavior on x {
+                enabled: dropGuide.tracking && dropGuide.opacity === 1 && !Motion.reducedMotion
+                NumberAnimation { duration: Motion.controlFeedbackDuration; easing.type: Motion.incomingEasing }
+            }
+            Behavior on y {
+                enabled: dropGuide.tracking && dropGuide.opacity === 1 && !Motion.reducedMotion
+                NumberAnimation { duration: Motion.controlFeedbackDuration; easing.type: Motion.incomingEasing }
+            }
         }
     }
 

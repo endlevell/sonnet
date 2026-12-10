@@ -526,6 +526,8 @@ library. A masked Overlay surface keeps the toolbar accessible and stays
 mounted until its retract finishes.
 
 The daemon validates placements and persists them through the settings store.
+The widget follows the pointer during a drag. A short release animation
+settles the preview into the snapped bounds, then hands off to the saved widget.
 The clock and weather reuse the island snapshot. System load and memory sample
 only when entering the editor or when a displayed reading needs the next
 clock-minute update. The desktop visualizers share one spectrum connection

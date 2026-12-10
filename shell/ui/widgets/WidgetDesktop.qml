@@ -52,6 +52,7 @@ Scope {
     property rect targetBox
     property bool resizing: false
     property bool settling: false
+    readonly property real dropProgress: dragPreviews.instances[0]?.dropProgress ?? 1
     readonly property bool dragging: carried !== null && !settling
 
     onEditingChanged: {
@@ -61,7 +62,7 @@ Scope {
         } else if (editMounted) {
             closingOutputs = available ? Quickshell.screens.map(screen => screen.name) : [];
             editMounted = false;
-            cancel();
+            if (!settling) cancel();
             undoLayout = null;
             error = "";
         }
@@ -141,7 +142,7 @@ Scope {
     }
 
     function save(next: var, remember: bool): bool {
-        if (!editing || editRequest) return false;
+        if (!editing || editRequest || settling) return false;
         error = "";
         editRequest = Settings.setValue("widgets.layout", next);
         if (!editRequest) {
@@ -247,12 +248,12 @@ Scope {
     }
 
     function beginLibrary(kind: string, point: point): void {
-        if (!editing || editRequest || !canAdd()) return;
+        if (!editing || editRequest || settling || !canAdd()) return;
         const widget = newWidget(kind);
         begin(widget, point, Qt.point(widget.w / 2, widget.h / 2), false);
     }
     function beginPlaced(widget: var, screen: ShellScreen, point: point, resize: bool): void {
-        if (!editing || editRequest) return;
+        if (!editing || editRequest || settling) return;
         const box = editBox(bounds(widget, screen), screen);
         const visible = { key: widget.key, kind: widget.kind, output: widget.output,
             x: box.x, y: box.y, w: box.width, h: box.height };
@@ -276,12 +277,15 @@ Scope {
         if (resizing) {
             const maxWidth = screen.width - widget.x - Tokens.widgetGrid;
             const maxHeight = screen.height - widget.y - Tokens.widgetGrid;
-            const w = clamp(snapped(widget.w + point.x - origin.x, snap), Math.min(maxWidth, Tokens.widgetMinWidth),
-                Math.min(maxWidth, Tokens.widgetMaxWidth));
-            const h = clamp(snapped(widget.h + point.y - origin.y, snap), Math.min(maxHeight, Tokens.widgetMinHeight),
-                Math.min(maxHeight, Tokens.widgetMaxHeight));
-            floatingBox = Qt.rect(widget.x, widget.y, w, h);
-            targetBox = editBox(floatingBox, screen);
+            const minW = Math.min(maxWidth, Tokens.widgetMinWidth);
+            const maxW = Math.min(maxWidth, Tokens.widgetMaxWidth);
+            const minH = Math.min(maxHeight, Tokens.widgetMinHeight);
+            const maxH = Math.min(maxHeight, Tokens.widgetMaxHeight);
+            const w = widget.w + point.x - origin.x;
+            const h = widget.h + point.y - origin.y;
+            floatingBox = Qt.rect(widget.x, widget.y, clamp(w, minW, maxW), clamp(h, minH, maxH));
+            targetBox = editBox(Qt.rect(widget.x, widget.y, clamp(snapped(w, snap), minW, maxW),
+                clamp(snapped(h, snap), minH, maxH)), screen);
         } else {
             const x = point.x - screen.x - offset.x;
             const y = point.y - screen.y - offset.y;
@@ -308,8 +312,7 @@ Scope {
             cancel();
             return;
         }
-        if (Motion.reducedMotion || resizing) cancel();
-        else settling = true;
+        settling = true;
     }
 
     function cancel(): void {
@@ -337,6 +340,7 @@ Scope {
         }
     }
     Variants {
+        id: dragPreviews
         model: root.available && root.carried && root.dragScreen ? [root.dragScreen] : []
         delegate: WidgetDragPreview {
             required property ShellScreen modelData
