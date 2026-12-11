@@ -22,7 +22,7 @@ return { state = sonnet.island.get(), args = args }
 | `sonnet.theme.get()` | Returns the semantic palette and pywal swatches. Names match QML. |
 | `sonnet.on(event, fn)` | Calls `fn(data)` for exact event names; at most 128 listeners |
 | `sonnet.ipc.register(name, table)` | Adds a target containing 1–64 functions; duplicates fail |
-| `sonnet.exec(cmd, args)` | Direct argv spawn, returns pid; emits `exec.exited` with `{pid,code}` |
+| `sonnet.exec(cmd, args)` | Direct argv spawn, returns pid; emits `exec.exited` with `{pid,code}`. When `lua.execRequireAllowlist` is enabled, `cmd` must match an entry in `lua.execAllowlist` by full path or executable name. |
 | `sonnet.timer(ms, fn)` | One-shot callback after a delay; returns task id |
 | `sonnet.interval(ms, fn)` | Repeats with a delay after each callback; returns task id |
 | `sonnet.log.info/warn/error(message)` | Writes a level-tagged message to daemon stderr |
@@ -97,6 +97,13 @@ process execution or file loading. `print` and `warn` are replaced by the explic
 `coroutine`, `pcall`, `xpcall` and `collectgarbage` are absent: scripts cannot swallow the
 instruction-limit error or move work onto an unmetered coroutine. `sonnet.exec` is the only
 process-spawn entry point exposed by the host.
+
+Process execution is configurable through the `lua.execRequireAllowlist` and
+`lua.execAllowlist` settings. The default keeps existing scripts working. Enabling the
+require toggle makes every executable fail closed until its full path or executable name is
+listed. Each allowed spawn, denial, and exit is recorded on the daemon log without recording
+arguments, since arguments may contain secrets. Direct argv execution avoids implicit shell
+parsing, but a script can still explicitly invoke a shell and should therefore be trusted.
 
 The runtime has an 8 MiB Lua heap limit and each host entry (script, IPC method, callback) has
 one million VM instructions, checked every 1000 instructions. VM errors return through mlua,

@@ -51,6 +51,10 @@ impl Fixture {
             theme.clone(),
             bus.clone(),
             Rc::downgrade(&router),
+            Rc::new(sonnetd::config::SettingsStore::new(
+                directory.join("settings.json"),
+                bus.clone(),
+            )),
         )
         .unwrap();
         let scripts = Rc::new(ScriptRunner::new(runtime, directory.join("init.lua")));

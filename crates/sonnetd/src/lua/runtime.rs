@@ -1,6 +1,7 @@
 use super::{Budget, Sandbox, Tasks, api::*, from_lua, to_lua};
 use crate::{
     Result,
+    config::SettingsStore,
     core::{DomainEvent, EventBus, IslandService, ThemeService},
     ipc::Router,
 };
@@ -21,6 +22,7 @@ pub struct LuaRuntime {
     theme: Rc<ThemeService>,
     bus: Rc<EventBus>,
     router: Weak<Router>,
+    settings: Rc<SettingsStore>,
 }
 impl LuaRuntime {
     pub fn new(
@@ -28,6 +30,7 @@ impl LuaRuntime {
         theme: Rc<ThemeService>,
         bus: Rc<EventBus>,
         router: Weak<Router>,
+        settings: Rc<SettingsStore>,
     ) -> Result<Self> {
         let lua = Sandbox::create()?;
         let budget = Budget::new(&lua)?;
@@ -55,7 +58,7 @@ impl LuaRuntime {
         IslandApi::new(island.clone()).register(&lua, &root)?;
         ThemeApi::new(theme.clone()).register(&lua, &root)?;
         IpcApi::new(router.clone(), budget.clone()).register(&lua, &root)?;
-        ExecApi::new(tasks.clone(), bus.clone()).register(&lua, &root)?;
+        ExecApi::new(tasks.clone(), bus.clone(), settings.clone()).register(&lua, &root)?;
         TimerApi::new(tasks.clone(), budget.clone(), bus.clone()).register(&lua, &root)?;
         LogApi::register(&lua, &root)?;
         NotifyApi::new(bus.clone()).register(&lua, &root)?;
@@ -69,6 +72,7 @@ impl LuaRuntime {
             theme,
             bus,
             router,
+            settings,
         })
     }
     pub fn run(&self, source: &str, name: &str, args: &Value) -> Result<Value> {
@@ -104,6 +108,7 @@ impl LuaRuntime {
             self.theme.clone(),
             self.bus.clone(),
             self.router.clone(),
+            self.settings.clone(),
         )?;
         self.tasks.cancel_all();
         if let Some(router) = self.router.upgrade() {

@@ -97,6 +97,22 @@ impl SettingsStore {
         )
     }
 
+    pub fn strings(&self, key: &str) -> Vec<String> {
+        self.state
+            .borrow()
+            .values
+            .get(key)
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     pub fn set(&self, patch: &Value, clamp: bool) -> Result<()> {
         let patch = patch
             .as_object()

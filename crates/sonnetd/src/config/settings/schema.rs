@@ -21,6 +21,10 @@ pub(super) enum Kind {
         allow_window_ids: bool,
         max: usize,
     },
+    StringList {
+        max: usize,
+        item_max: usize,
+    },
     Select(&'static str, &'static [&'static str]),
 }
 
@@ -49,6 +53,7 @@ impl Spec {
             Kind::Text(default) => json!({"kind":"text","default":default}),
             Kind::Font(default) => json!({"kind":"font","default":default}),
             Kind::AppIds { .. } | Kind::WidgetLayout => json!({"kind":"internal","default":[]}),
+            Kind::StringList { .. } => json!({"kind":"string-list","default":[]}),
             Kind::Keybinds => json!({"kind":"internal","default":{}}),
             Kind::Output => json!({"kind":"output","default":""}),
             Kind::Select(default, choices) => {
@@ -102,6 +107,23 @@ impl Spec {
                     }
                 }
                 Some(json!(ids))
+            }
+            Kind::StringList { max, item_max } => {
+                let mut items = Vec::new();
+                for item in value.as_array()? {
+                    let text = item.as_str().map(str::trim).filter(|text| {
+                        !text.is_empty()
+                            && text.len() <= item_max
+                            && !text.chars().any(char::is_control)
+                    });
+                    match text {
+                        Some(text) if items.iter().any(|old| old == text) => (),
+                        Some(text) if items.len() < max => items.push(text.to_owned()),
+                        Some(_) | None if clamp => (),
+                        _ => return None,
+                    }
+                }
+                Some(json!(items))
             }
             Kind::Toggle(_) | Kind::InternalFlag => value.as_bool().map(Value::Bool),
             Kind::Select(_, choices) => value
@@ -230,6 +252,21 @@ const fn stepped(default: f64, min: f64, max: f64, unit: &'static str) -> Kind {
 use Kind::{Font, Output, Select, Text, Toggle};
 
 pub(super) const SHELL: &[Spec] = controls![
+    (
+        "lua.execRequireAllowlist",
+        "Require Lua executable allowlist",
+        "Lua",
+        Toggle(false)
+    ),
+    (
+        "lua.execAllowlist",
+        "Allowed Lua executables",
+        "Lua",
+        Kind::StringList {
+            max: 64,
+            item_max: 256
+        }
+    ),
     (
         "onboarding.completed",
         "Onboarding completed",

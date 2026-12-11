@@ -178,6 +178,7 @@ impl Daemon {
             theme.clone(),
             bus.clone(),
             Rc::downgrade(&router),
+            settings.clone(),
         )?;
         let scripts = Rc::new(ScriptRunner::new(runtime, paths.config.join("init.lua")));
         router.register("island", Rc::new(IslandHandler::new(island.clone())))?;

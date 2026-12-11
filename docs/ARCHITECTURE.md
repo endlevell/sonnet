@@ -105,6 +105,12 @@ sandbox before running init.lua. A failed init leaves the fresh sandbox availabl
 its error; script side effects are not transactional. No runtime locks or mutable globals
 are used by application code. Details and limits are in [LUA_API.md](LUA_API.md).
 
+`sonnet.exec` starts argv directly and is governed by the shared settings store. Existing
+configurations leave enforcement disabled for compatibility. When `lua.execRequireAllowlist`
+is enabled, only explicitly listed executable names or paths can start. Denials and lifecycle
+events are written to the daemon log with the executable and process id, while arguments are
+omitted because they may contain secrets.
+
 ## QML boundary
 
 `core/Daemon.qml` is transport only: request framing, connection/subscription setup, snapshot
