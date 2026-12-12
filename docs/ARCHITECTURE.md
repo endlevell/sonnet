@@ -386,8 +386,11 @@ Wayland without putting PNG bytes on Sonnet IPC. [Screenshot tools](SCREENSHOTS.
 
 ## Clipboard history
 
-The Hyprland session uses explicit text and image `wl-paste --watch`
-recorders to feed the same cliphist store, including images offered alongside text.
+In the managed Hyprland session the daemon owns separate text and image
+`wl-paste --watch` children, including images offered alongside text. The
+children stop when clipboard history is disabled. The capture helper checks
+Wayland sensitivity markers, item size, and the optional text filter before
+passing data to cliphist, which enforces the entry count on writes.
 `ClipboardService` reads that store on demand and restores entries to the
 Wayland clipboard using their original bytes. Listing, decoding, and restoring
 use bounded subprocess calls. The handler sends clipboard data only in direct

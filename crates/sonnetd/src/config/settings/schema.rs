@@ -253,6 +253,31 @@ use Kind::{Font, Output, Select, Text, Toggle};
 
 pub(super) const SHELL: &[Spec] = controls![
     (
+        "clipboard.ignorePattern",
+        "Ignore matching text",
+        "Clipboard privacy",
+        Text("")
+    ),
+    ("weather.enabled", "Online weather", "Weather", Toggle(true)),
+    (
+        "clipboard.enabled",
+        "Save clipboard history",
+        "Clipboard privacy",
+        Toggle(true)
+    ),
+    (
+        "clipboard.maxItems",
+        "History limit",
+        "Clipboard privacy",
+        stepped(750., 1., 750., "items")
+    ),
+    (
+        "clipboard.maxItemMiB",
+        "Maximum item size",
+        "Clipboard privacy",
+        stepped(32., 1., 32., "MiB")
+    ),
+    (
         "lua.execRequireAllowlist",
         "Require Lua executable allowlist",
         "Lua",

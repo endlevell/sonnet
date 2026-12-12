@@ -1,5 +1,5 @@
 use super::{DomainEvent, IslandService, IslandState};
-use crate::{Error, Result};
+use crate::{Error, Result, config::SettingsStore};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
@@ -38,31 +38,46 @@ pub struct ClipboardService {
     history: PathBuf,
     runtime: PathBuf,
     island: Rc<IslandService>,
+    settings: Rc<SettingsStore>,
     jobs: Semaphore,
     previews: RefCell<HashMap<u64, Preview>>,
 }
 
 impl ClipboardService {
-    pub fn new(history: PathBuf, runtime: PathBuf, island: Rc<IslandService>) -> Self {
+    pub fn new(
+        history: PathBuf,
+        runtime: PathBuf,
+        island: Rc<IslandService>,
+        settings: Rc<SettingsStore>,
+    ) -> Self {
         Self {
             history,
             runtime,
             island,
+            settings,
             jobs: Semaphore::new(4),
             previews: RefCell::new(HashMap::new()),
         }
     }
 
-    pub fn toggle(&self) {
+    pub fn toggle(&self) -> Result<()> {
+        self.require_enabled()?;
         self.island
             .set(if self.island.get() == IslandState::Clipboard {
                 IslandState::Collapsed
             } else {
                 IslandState::Clipboard
             });
+        Ok(())
     }
 
     pub fn handle_event(&self, event: &DomainEvent) {
+        if matches!(event, DomainEvent::SettingsChanged(_)) && self.require_enabled().is_err() {
+            self.previews.borrow_mut().clear();
+            if self.island.get() == IslandState::Clipboard {
+                self.island.set(IslandState::Collapsed);
+            }
+        }
         if matches!(event, DomainEvent::IslandChanged(_))
             && self.island.get() != IslandState::Clipboard
         {
@@ -75,6 +90,7 @@ impl ClipboardService {
     }
 
     pub async fn list(&self, category: &str) -> Result<Value> {
+        self.require_enabled()?;
         if !matches!(category, "all" | "text" | "image") {
             return Err(Error::InvalidArgs("Expected all, text or image".into()));
         }
@@ -89,6 +105,7 @@ impl ClipboardService {
         let mut command = self.cliphist();
         command.args(["-preview-width", "96", "list"]);
         let data = Self::run(command, "cliphist", None, 1024 * 1024).await?;
+        self.require_enabled()?;
         let text = String::from_utf8_lossy(&data);
         let entries: Vec<_> = text
             .lines()
@@ -132,6 +149,7 @@ impl ClipboardService {
     }
 
     pub async fn preview(&self, id: u64) -> Result<Value> {
+        self.require_enabled()?;
         if self.island.get() != IslandState::Clipboard {
             return Err(Error::InvalidArgs(
                 "Open the clipboard picker to preview images".into(),
@@ -143,6 +161,7 @@ impl ClipboardService {
         let _job = self.acquire()?;
         let revision = self.island.revision();
         let data = self.decode(id).await?;
+        self.require_enabled()?;
         let mime = image_mime(&data)
             .ok_or_else(|| Error::InvalidArgs("This item has no image preview".into()))?;
         if self.island.revision() != revision {
@@ -183,8 +202,10 @@ impl ClipboardService {
     }
 
     pub async fn copy(&self, id: u64) -> Result<Value> {
+        self.require_enabled()?;
         let _job = self.acquire()?;
         let data = self.decode(id).await?;
+        self.require_enabled()?;
         let mime = image_mime(&data).unwrap_or_else(|| {
             if std::str::from_utf8(&data).is_ok() && !data.contains(&0) {
                 "text/plain;charset=utf-8"
@@ -202,6 +223,14 @@ impl ClipboardService {
         self.jobs
             .try_acquire()
             .map_err(|_| Error::Config("Clipboard is busy".into()))
+    }
+
+    fn require_enabled(&self) -> Result<()> {
+        if self.settings.flag("clipboard.enabled", true) {
+            Ok(())
+        } else {
+            Err(Error::InvalidArgs("Clipboard history is disabled".into()))
+        }
     }
 
     fn cliphist(&self) -> Command {

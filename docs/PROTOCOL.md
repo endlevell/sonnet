@@ -278,7 +278,17 @@ Preview paths are temporary. Multiple image rows can hold previews at once.
 Call `clipboard.release-preview` with an image ID when its preview leaves
 the view. Remaining paths expire when the picker closes. `clipboard.copy`
 accepts an entry ID string and restores its original bytes to the Wayland
-clipboard. Clipboard data stays in direct replies.
+clipboard. Clipboard data stays in direct replies. When `clipboard.enabled`
+is false, capture and all picker operations except preview release are disabled.
+Stored history remains on disk. `clipboard.maxItems`, `clipboard.maxItemMiB`,
+and `clipboard.ignorePattern` control new captures in the managed session.
+
+The optional filter uses a Python regular expression on decoded text. Invalid or
+timed-out filters skip the entry. Apps that mark selections sensitive can keep them
+out of history. Use `wl-copy --sensitive` with data on stdin for an explicitly
+marked copy. The checkout's `integrations/hyprland/desktop clipboard copy-sensitive`
+command accepts the same stdin input. Untagged secrets can be stored when they
+pass the configured filter.
 
 ## Focus session
 

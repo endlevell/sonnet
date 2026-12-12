@@ -20,7 +20,7 @@ impl Handler for ClipboardHandler {
         match name {
             "toggle" => {
                 arity(args, 0)?;
-                self.0.toggle();
+                self.0.toggle()?;
             }
             "release-preview" => self.0.release_preview(item_id(args)?),
             _ => return Err(Error::UnknownFunction(name.into())),

@@ -66,6 +66,24 @@ class HelpersTest(unittest.TestCase):
                               input=payload, capture_output=True, check=True).stdout
 
     @unittest.skipUnless(shutil.which('cliphist'), 'cliphist unavailable')
+    def test_clipboard_capture_filters_before_store_and_limits_history(self):
+        def store(data, state='data', pattern=''):
+            subprocess.run([str(DESKTOP / 'desktop'), 'clipboard', 'store',
+                            'text', '1', '16', pattern],
+                           env=dict(self.env, CLIPBOARD_STATE=state),
+                           input=data, capture_output=True, check=True)
+
+        store(b'old entry')
+        store(b'latest entry')
+        store(b'sensitive', state='sensitive')
+        store(b'a' * 17)
+        store(b'TOKEN=example', pattern=r'(?i)^token=')
+        store(b'invalid pattern', pattern='[')
+        history = self.cliphist('list')
+        self.assertEqual([line.split(b'\t', 1)[1] for line in history.splitlines()],
+                         [b'latest entry'])
+
+    @unittest.skipUnless(shutil.which('cliphist'), 'cliphist unavailable')
     def test_clipboard_cancel_preserves_history_and_clipboard(self):
         self.cliphist('store', b'previous selection')
         before = self.cliphist('list')

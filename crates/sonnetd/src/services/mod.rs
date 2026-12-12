@@ -1,5 +1,6 @@
 mod backlight;
 mod battery;
+mod clipboard_capture;
 mod clock;
 pub(crate) mod desktop_controls;
 mod hardware;
@@ -9,6 +10,7 @@ pub(crate) mod spectrum;
 mod weather;
 pub(crate) mod widget_stats;
 pub(crate) use backlight::Backlight;
+pub(crate) use clipboard_capture::ClipboardCapture;
 pub use clock::ClockService;
 pub(crate) use desktop_controls::DesktopControls;
 pub(crate) use hardware::HardwareMonitor;

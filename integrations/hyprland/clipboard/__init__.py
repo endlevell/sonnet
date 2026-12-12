@@ -1,3 +1,7 @@
+import os
+import re
+import signal
+import subprocess
 import sys
 from common import DesktopError, Paths, choose, copy_clipboard, menu, need, run
 
@@ -8,6 +12,25 @@ def command(paths):
 
 
 def main():
+    if sys.argv[1:] == ['copy-sensitive']:
+        need('wl-copy')
+        run(['wl-copy', '--sensitive'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    if len(sys.argv) == 6 and sys.argv[1] == 'store':
+        if os.environ.get('CLIPBOARD_STATE') in ('sensitive', 'nil', 'clear'):
+            return
+        kind, count_arg, limit_arg, pattern = sys.argv[2:]
+        count, limit = int(count_arg), int(limit_arg)
+        if not 1 <= count <= 750 or not 1 <= limit <= 32 * 1024 * 1024:
+            raise DesktopError('Clipboard capture limits are out of range.')
+        data = sys.stdin.buffer.read(limit + 1)
+        if 0 < len(data) <= limit:
+            if kind == 'text' and pattern and matches_filter(pattern, data):
+                return
+            paths = Paths()
+            run([*command(paths), '-max-items', str(count), 'store'], input=data,
+                env=paths.env, timeout=5)
+        return
     if len(sys.argv) != 1:
         raise DesktopError('Usage: clipboard/menu (Alt+d deletes, Alt+x confirms clearing)')
     paths = Paths()
@@ -40,3 +63,18 @@ def main():
     # Never turn the clipboard into menu text. Decode bytes fully before changing it.
     content = run([*command(paths), 'decode'], input=selected + b'\n', stdout=-1, env=paths.env).stdout
     copy_clipboard(paths, data=content)
+
+
+def matches_filter(pattern, data):
+    def expired(*_):
+        raise TimeoutError
+
+    signal.signal(signal.SIGALRM, expired)
+    signal.alarm(1)
+    try:
+        return re.search(pattern, data.decode('utf-8', errors='replace')) is not None
+    except (re.error, TimeoutError, RecursionError):
+        print('hypr: Clipboard text filter is invalid or timed out. Entry skipped.', file=sys.stderr)
+        return True
+    finally:
+        signal.alarm(0)

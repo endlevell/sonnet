@@ -145,8 +145,9 @@ The built-in `capture` target reserves the screenshot workflow. Scripts may
 open the chooser and observe `capture.windows` and `capture.finished`. The
 events carry selectable window geometry or save metadata. See [Protocol](PROTOCOL.md).
 
-The clipboard picker uses the `clipboard` island state. Lua can observe that
-state with `island.changed`. Clipboard history and previews are available
+The clipboard picker uses the `clipboard` island state. The clipboard service
+requires `clipboard.enabled` for listing, previewing, and restoring history.
+Lua can observe that state with `island.changed`. Clipboard history and previews are available
 through direct socket replies. The renderer requests previews for individual
 image rows and releases them as those rows leave the view.
 

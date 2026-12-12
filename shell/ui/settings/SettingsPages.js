@@ -36,6 +36,9 @@ const lock = {
 };
 
 const descriptions = {
+    "clipboard.enabled": "Turn off capture and hide saved entries until you re-enable it.",
+    "clipboard.ignorePattern": "Optional regular expression. Matching text stays out of history.",
+    "weather.enabled": "Allow Sonnet to look up your configured city and fetch its forecast.",
     "weather.city": "Enter a city name to refresh the island’s weather.",
     "weather.country": "Optional two-letter country code, such as ID or US.",
     "island.output": "Drag the island onto a monitor, or select a monitor directly.",
@@ -55,7 +58,7 @@ const descriptions = {
 };
 
 function forPage(page, controls) {
-    if (page === "system") return system;
+    if (page === "system") return system.concat(controls.filter(control => control.key.startsWith("clipboard.")));
     if (page === "motion") {
         const order = ["Island", "Launcher", "Wallpaper", "Lock screen", "Recorder", "Share picker", "Dock", "Onboarding", "Other"];
         const rows = controls.filter(control => control.key.startsWith("motion."));

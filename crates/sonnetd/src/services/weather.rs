@@ -41,7 +41,24 @@ impl Service for WeatherService {
             let mut url = None;
             let mut last_attempt = None;
             let mut freshness = Duration::from_secs(600);
-            loop {
+            'refresh: loop {
+                if !settings.flag("weather.enabled", true) {
+                    location = None;
+                    island.update_weather(WeatherReading {
+                        location: String::new(),
+                        condition: "Online weather is off".into(),
+                        attribution: String::new(),
+                        ..Default::default()
+                    });
+                    while !settings.flag("weather.enabled", true) {
+                        if matches!(
+                            events.recv().await,
+                            Err(tokio::sync::broadcast::error::RecvError::Closed)
+                        ) {
+                            return;
+                        }
+                    }
+                }
                 let current = Location::read(&settings);
                 if location.as_ref() != Some(&current) {
                     location = Some(current.clone());
@@ -54,10 +71,26 @@ impl Service for WeatherService {
                 }
                 if last_attempt.is_none_or(|at: Instant| at.elapsed() >= freshness) {
                     last_attempt = Some(Instant::now());
-                    let result = fetch(&current, &mut url).await;
-                    if Location::read(&settings) != current {
-                        continue;
-                    }
+                    let changes = async {
+                        loop {
+                            if matches!(
+                                events.recv().await,
+                                Err(tokio::sync::broadcast::error::RecvError::Closed)
+                            ) {
+                                return false;
+                            }
+                            if !settings.flag("weather.enabled", true)
+                                || Location::read(&settings) != current
+                            {
+                                return true;
+                            }
+                        }
+                    };
+                    let result = tokio::select! {
+                        biased;
+                        changed = changes => if changed { continue 'refresh } else { return },
+                        result = fetch(&current, &mut url) => result,
+                    };
                     match result {
                         Ok(weather) => {
                             freshness = Duration::from_secs(600);
@@ -87,7 +120,8 @@ impl Service for WeatherService {
                         }
                         Ok(event)
                             if matches!(&*event, DomainEvent::SettingsChanged(_))
-                                && Location::read(&settings) != current =>
+                                && (!settings.flag("weather.enabled", true)
+                                    || Location::read(&settings) != current) =>
                         {
                             break;
                         }

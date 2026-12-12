@@ -1375,3 +1375,11 @@ After the onboarding handoff and setup polish, an eight-second idle
 sample in nested Hyprland measured 7,312 KiB RSS for the daemon and
 371,560 KiB for QuickShell, both at 0.00% CPU. Five sampled frames across
 the end of the rise and start of the reveal retained the island silhouette.
+
+## Clipboard capture and weather opt-out
+
+An isolated debug daemon used 12,128 KiB RSS with clipboard capture and online
+weather disabled. The existing QuickShell session used 350,096 KiB RSS. Each
+recorded zero CPU ticks over a five-second sample. The isolated IPC check also
+verified that disabling capture reaped both watcher children and disabling
+weather cancelled the active request.

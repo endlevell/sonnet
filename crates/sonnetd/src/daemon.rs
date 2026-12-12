@@ -18,8 +18,8 @@ use crate::{
     },
     lua::{LuaRuntime, ScriptRunner},
     services::{
-        Backlight, ClockService, DesktopControls, HardwareMonitor, WeatherService,
-        run_notification_bus,
+        Backlight, ClipboardCapture, ClockService, DesktopControls, HardwareMonitor,
+        WeatherService, run_notification_bus,
     },
     watch::{WalSource, WalWatcher},
 };
@@ -113,6 +113,7 @@ impl Daemon {
             paths.clipboard_history,
             paths.runtime,
             island.clone(),
+            settings.clone(),
         ));
         router.register(
             "clipboard",
@@ -203,7 +204,7 @@ impl Daemon {
             Rc::new(PickerHandler::new(picker.clone(), stats.clone())),
         )?;
         let watcher = WalWatcher::new(paths.wal, theme);
-        let data_services: Vec<Box<dyn Service>> = vec![
+        let mut data_services: Vec<Box<dyn Service>> = vec![
             Box::new(SettingsPersistence::new(settings.clone())),
             Box::new(HyprlandSettingsWorker::new(hyprland)),
             Box::new(ClockService::new(
@@ -212,8 +213,18 @@ impl Daemon {
                 bus.clone(),
             )),
             Box::new(HardwareMonitor::new(island.clone(), backlight, bus.clone())),
-            Box::new(WeatherService::new(island, bus.clone(), settings)),
+            Box::new(WeatherService::new(island, bus.clone(), settings.clone())),
         ];
+        if let Some(root) = std::env::var_os("SONNET_DESKTOP_ROOT")
+            .map(std::path::PathBuf::from)
+            .filter(|path| path.is_absolute())
+        {
+            data_services.push(Box::new(ClipboardCapture::new(
+                root.join("integrations/hyprland/desktop"),
+                settings,
+                bus.clone(),
+            )));
+        }
         Ok(Self {
             server,
             router,

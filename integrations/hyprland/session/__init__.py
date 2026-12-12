@@ -208,6 +208,10 @@ def stop_sonnet(owned):
 
 
 def clipboard(paths, owned):
+    if 'SONNET_DESKTOP_ROOT' in paths.env:
+        for name in ('clipboard-text', 'clipboard-image', 'clipboard'):
+            owned.stop(name)
+        return
     need('wl-paste', 'cliphist')
     from clipboard import command
     store = [*command(paths), 'store']
@@ -271,6 +275,8 @@ def start(paths, components):
                 elif name == 'bar':
                     bar(paths, owned)
                 elif name == 'sonnet':
+                    if 'SONNET_DESKTOP_ROOT' in paths.env:
+                        clipboard(paths, owned)
                     sonnet(paths, owned, sonnet_root)
                     for legacy in ('bar', 'notifications'):
                         if legacy not in configured and legacy not in components:
