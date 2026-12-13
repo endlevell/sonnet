@@ -269,6 +269,13 @@ install_dependencies() (
 install_sonnet() (
     set -euo pipefail
 
+    local ref=v0.1.0-preview.1
+    case "$#:${1:-}" in
+        0:) ;;
+        1:--dev) ref=main ;;
+        *) printf 'Usage: bash install.sh [--dev]\n' >&2; exit 2 ;;
+    esac
+
     if (( EUID == 0 )); then
         printf '%s\n' 'Run the Sonnet installer as your desktop user.' >&2
         exit 1
@@ -283,7 +290,7 @@ install_sonnet() (
         exit 1
     fi
 
-    printf '\nSonnet installer\n\n  1) Install Sonnet\n  2) Preview changes\n  3) Exit\n\n' >&3
+    printf '\nSonnet installer · %s\n\n  1) Install Sonnet\n  2) Preview changes\n  3) Exit\n\n' "$ref" >&3
     local choice
     while true; do
         printf 'Choose an action [2]: ' >&3
@@ -337,7 +344,16 @@ install_sonnet() (
         exit 1
     fi
 
-    git clone --depth 1 --branch main https://github.com/endlevell/sonnet.git "$stage/source"
+    local repository=https://github.com/endlevell/sonnet.git
+    if [[ $ref == main ]]; then
+        git clone --depth 1 --branch main "$repository" "$stage/source"
+    else
+        git init -q "$stage/source"
+        git -C "$stage/source" remote add origin "$repository"
+        git -C "$stage/source" fetch --depth 1 origin "refs/tags/$ref:refs/tags/$ref"
+        git -C "$stage/source" checkout -q --detach "refs/tags/$ref"
+    fi
+    printf 'Source commit: %s\n' "$(git -C "$stage/source" rev-parse HEAD)" >&3
     "$stage/source/integrations/hyprland/desktop" setup preview
     if [[ $choice != 1 ]]; then exit 0; fi
 
@@ -362,4 +378,4 @@ install_sonnet() (
     printf '\nLog in to Hyprland to start Sonnet.\n'
 )
 
-install_sonnet
+install_sonnet "$@"

@@ -31,6 +31,11 @@ def checks(paths, checkout):
         missing = [command for command in commands if not shutil.which(command, path=paths.env.get('PATH'))]
         add(title, not missing, 'Install the missing tools: ' + ', '.join(missing))
     add('Sonnet CLI', os.access(binary, os.X_OK), 'Build from the Sonnet checkout with cargo build --release --bins.')
+    version = probe(paths, binary, '--version')
+    if version and version.returncode == 0:
+        installed = version.stdout.strip()
+        if re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.+-]+)?', installed):
+            rows[-1]['detail'] = f'Installed version {installed}'
     add('Lock screen configuration', (checkout / 'shell/pam/sonnet-lock').is_file(),
         'Restore the Sonnet checkout’s PAM profile and test with sonnet ipc lock-preview.')
     portal_config = paths.root / 'xdph.conf'

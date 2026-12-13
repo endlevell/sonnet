@@ -3,7 +3,7 @@ members = ["crates/sonnet-proto", "crates/sonnetd", "crates/sonnet-cli"]
 resolver = "2"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.0-preview.1"
 edition = "2024"
 license = "MIT"
 rust-version = "1.88"

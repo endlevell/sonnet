@@ -42,6 +42,9 @@ From a TTY with Hyprland closed, run:
 curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/refs/heads/main/install.sh | bash
 ```
 
+The installer defaults to the tagged [Sonnet preview](https://github.com/endlevell/sonnet/releases).
+Pass `--dev` with `bash -s -- --dev` to install from `main`.
+
 Choose **Install Sonnet** or **Preview changes** in the terminal menu. Install
 shows the package list before running the package manager. It then previews the
 profile changes and asks before applying them. Log back in after installing, then open
