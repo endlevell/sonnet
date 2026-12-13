@@ -13,6 +13,38 @@ from theme.applications import AppTheme, blend, detected_apps, install_app_theme
 
 
 class TakeoverTest(unittest.TestCase):
+    def test_undo_restores_app_preferences_and_keeps_later_edits(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            config = base / 'config'
+            paths = Paths({'HOME': str(base), 'XDG_CONFIG_HOME': str(config)})
+            cursor = base / '.icons/macOS'
+            (cursor / 'cursors').mkdir(parents=True)
+            (cursor / 'cursors/left_ptr').touch()
+            (cursor / 'index.theme').touch()
+            kitty = config / 'kitty/kitty.conf'
+            dotfile = base / 'kitty-original.conf'
+            dotfile.write_bytes(b'font_size 12\n')
+            dotfile.chmod(0o640)
+            kitty.parent.mkdir(parents=True)
+            kitty.symlink_to(dotfile)
+            (config / 'net.imput.helium').mkdir()
+            gtk = config / 'gtk-3.0/settings.ini'
+            journal = base / 'state/backup.json'
+            with patch('setup.need'), patch('setup.verify'), patch('setup.BINARY', Path('/bin/true')):
+                install(paths, journal)
+            self.assertIn('include sonnet.conf', dotfile.read_text())
+            self.assertTrue(gtk.is_file())
+            dotfile.write_text('font_size 15\n')
+            edited = snapshot(dotfile)
+            undo(paths, journal)
+            self.assertEqual(kitty.readlink(), dotfile)
+            self.assertEqual(dotfile.read_bytes(), b'font_size 12\n')
+            self.assertEqual(dotfile.stat().st_mode & 0o777, 0o640)
+            self.assertFalse(gtk.exists())
+            saved, = journal.parent.glob('uninstall-edits-*.json')
+            self.assertEqual(json.loads(saved.read_bytes())[str(dotfile)], edited)
+
     def test_app_themes_follow_wallpaper_without_creating_unused_app_configs(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary)

@@ -38,6 +38,28 @@ def vesktop_config(paths):
     return Path(location) if location else config_home(paths) / 'vesktop'
 
 
+def managed_preferences(paths):
+    config = config_home(paths)
+    apps = detected_apps(paths)
+    files = [(config / 'kitty/kitty.conf').resolve()]
+    if 'GTK' in apps or 'Helium via GTK' in apps:
+        for version in (3, 4):
+            folder = config / f'gtk-{version}.0'
+            if folder.is_dir() or 'Helium via GTK' in apps:
+                files.append((folder / 'settings.ini').resolve())
+        files.append((config / 'gtk-4.0').resolve() / 'gtk.css')
+    for version in (5, 6):
+        folder = config / f'qt{version}ct'
+        if folder.is_dir():
+            files.append((folder / f'qt{version}ct.conf').resolve())
+    if 'Vesktop' in apps:
+        files.append((vesktop_config(paths) / 'settings/settings.json').resolve())
+    for app, filename in (('Foot', 'foot/foot.ini'), ('tmux', 'tmux/tmux.conf')):
+        if app in apps:
+            files.append((config / filename).resolve())
+    return list(dict.fromkeys(files))
+
+
 def backup(path):
     if path.is_file():
         original = path.with_name(path.name + '.before-sonnet')

@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 from common import DesktopError, Paths, atomic_write, locked, need
-from theme.applications import config_home, detected_apps, install_app_themes
+from theme.applications import config_home, detected_apps, install_app_themes, managed_preferences
 
 from . import cursor
 
@@ -78,6 +78,8 @@ def preview(paths, files):
     theme = cursor.location(paths)
     print(('Reuse' if cursor.ready(theme) else 'Install'), f'{cursor.THEME} cursor ({cursor.SIZE} px) at', theme)
     print('Wallpaper palette integrations:', ', '.join(detected_apps(paths)))
+    for path in managed_preferences(paths):
+        print('May update app preferences:', path)
     if paths.signature:
         from session.health import probe
         result = probe(paths, 'hyprctl', '-j', 'binds')
@@ -161,7 +163,9 @@ def install(paths, journal):
     deployed = {name: {'bytes': b64encode(value.encode()).decode('ascii'), 'mode': 0o600}
                 for name, value in files.items()}
     link = cli_path(paths)
-    manifest = {'previous': previous, 'deployed': deployed}
+    manifest = {'previous': previous, 'deployed': deployed, 'app_previous': {
+        str(path): snapshot(path) for path in managed_preferences(paths)
+    }}
     if not link.exists() and not link.is_symlink():
         manifest['cli_link'] = str(BINARY)
     atomic_write(journal, json.dumps(manifest).encode())
@@ -171,7 +175,12 @@ def install(paths, journal):
         if 'cli_link' in manifest:
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(BINARY)
-    except (OSError, DesktopError):
+        failures = install_app_themes(paths)
+        manifest['app_deployed'] = {
+            name: snapshot(Path(name)) for name in manifest['app_previous']
+        }
+        atomic_write(journal, json.dumps(manifest).encode())
+    except (OSError, DesktopError, ImportError, ValueError, KeyError):
         undo(paths, journal)
         raise
     if 'cli_link' in manifest:
@@ -180,7 +189,6 @@ def install(paths, journal):
             print('Add ~/.local/bin to PATH to run sonnet by name.')
     else:
         print('Kept the existing CLI entry at', link)
-    failures = install_app_themes(paths)
     if failures:
         print('Some app palettes could not be installed:', ', '.join(failures), file=sys.stderr)
     print('Sonnet is configured for the next Hyprland login. Backup:', journal)
@@ -195,12 +203,21 @@ def undo(paths, journal):
         current = snapshot(paths.root / name)
         if current not in (manifest['previous'][name], manifest['deployed'][name]):
             edits[name] = current
+    app_previous = manifest.get('app_previous', {})
+    app_deployed = manifest.get('app_deployed', {})
+    for name, previous in app_previous.items():
+        current = snapshot(Path(name))
+        if current != previous and (name not in app_deployed or current != app_deployed[name]):
+            edits[name] = current
     if edits:
         with tempfile.NamedTemporaryFile(prefix='uninstall-edits-', suffix='.json', dir=journal.parent, delete=False) as saved:
             saved.write(json.dumps(edits).encode())
         print('Saved post-install edits:', saved.name)
     for name in FILES:
         restore(paths.root / name, manifest['previous'][name])
+    for name, previous in app_previous.items():
+        if snapshot(Path(name)) != previous:
+            restore(Path(name), previous)
     link = cli_path(paths)
     if link.is_symlink() and str(link.readlink()) == manifest.get('cli_link'):
         link.unlink()

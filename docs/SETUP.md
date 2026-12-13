@@ -132,8 +132,10 @@ Setup previews the app integrations it detects and writes palette files for
 existing GTK, qt5ct/qt6ct, Vesktop, Foot, and tmux config folders. Helium uses
 the GTK palette when its appearance is set to GTK. Vesktop uses its existing
 system24 base if present. Existing app config files changed during setup
-get a `.before-sonnet` copy. The Hyprland rollback leaves the app theme
-files available. Restore those copies separately to revert app preferences.
+get a `.before-sonnet` copy. Installs with the extended restore record also
+restore application preferences on undo. Generated palette files remain
+available. Older installs can use their `.before-sonnet` copies to restore
+app preferences.
 
 After logging in, open **Super+C → System → System Health**. The same checks
 are available with `desktop session health` and `desktop session health --json`.
@@ -155,7 +157,8 @@ Run this from your Sonnet checkout. For quick installs, that directory is
 ./integrations/hyprland/desktop setup undo
 ```
 
-Log out and back in. The restore record includes original file modes and
+Run undo from a TTY after logging out of Hyprland, then log back in. The
+restore record includes original file modes and
 symlink targets. If you edited a managed file after install, the undo command
 saves its contents in a private JSON file and prints the location before
 restoring the original. Sonnet preferences and data stay in their XDG
