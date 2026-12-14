@@ -123,6 +123,7 @@ class TakeoverTest(unittest.TestCase):
             self.assertFalse(main.is_symlink())
             self.assertIn('hl.env("XCURSOR_THEME", "macOS")', main.read_text())
             self.assertIn('hl.env("XCURSOR_SIZE", "24")', main.read_text())
+            self.assertIn('hl.exec_cmd("/usr/libexec/polkit-gnome-authentication-agent-1")', main.read_text())
             self.assertEqual((theme / 'cursors/left_ptr').read_bytes(), b'existing pointer')
             self.assertIn('force_shm = 1', portal.read_text())
             self.assertTrue((paths.root / GENERATED).is_file())

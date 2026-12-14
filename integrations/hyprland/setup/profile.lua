@@ -6,6 +6,7 @@ hl.config({
 })
 
 sonnet_start = hl.on("hyprland.start", function()
+    hl.exec_cmd("/usr/libexec/polkit-gnome-authentication-agent-1")
     hl.exec_cmd(sonnet_desktop .. " session start")
 end)
 sonnet_stop = hl.on("hyprland.shutdown", function()
