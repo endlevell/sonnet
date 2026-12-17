@@ -535,6 +535,9 @@ ShellRoot {
                 batteryAvailable: Daemon.batteryAvailable
                 charging: Daemon.batteryCharging
                 batteryPluggedIn: Daemon.batteryPluggedIn
+                batteryHealth: Daemon.batteryHealth
+                batteryCycles: Daemon.batteryCycles
+                batteryEstimate: Daemon.batteryEstimate
                 batteryText: Daemon.batteryLabel
                 batteryDetail: Daemon.batteryDetail
                 onControlToggleRequested: Daemon.call("control", "toggle", [])
@@ -546,6 +549,7 @@ ShellRoot {
                 onWallpaperSelectRequested: offset => Daemon.call("wallpaper", "select", [offset])
                 onWallpaperApplyRequested: Daemon.call("wallpaper", "apply", [])
                 onControlSettingRequested: (key, value) => Daemon.call("control", "set", [key, value])
+                onPowerMenuRequested: Daemon.call("power", "toggle", [])
                 onControlRadioRequested: args => Daemon.call("control", "radio", args)
                 onBannerDismissRequested: notificationId => Daemon.call("notification", "dismiss", [notificationId])
                 onNotificationDismissRequested: notificationId => Daemon.call("control", "dismiss", [notificationId])

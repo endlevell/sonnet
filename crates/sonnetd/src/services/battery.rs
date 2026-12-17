@@ -27,15 +27,70 @@ pub(super) fn read_battery(root: &Path) -> BatteryReading {
             "Not charging" => "Not charging",
             _ => "Battery",
         };
+        let health = battery_health(path);
+        let cycle_count = supply_text(path, "cycle_count").parse().ok();
+        let estimate = if status == "Discharging" && plugged_in {
+            None
+        } else {
+            battery_estimate(path, &status)
+        };
         return BatteryReading {
             percent: Some(percent),
             charging,
             plugged_in,
             label: format!("{percent}%"),
             detail: detail.into(),
+            health,
+            cycle_count,
+            estimate,
         };
     }
     BatteryReading::default()
+}
+
+fn supply_number(path: &Path, name: &str) -> Option<u64> {
+    supply_text(path, name).parse().ok()
+}
+
+fn battery_health(path: &Path) -> Option<u8> {
+    [
+        ("energy_full", "energy_full_design"),
+        ("charge_full", "charge_full_design"),
+    ]
+    .into_iter()
+    .find_map(|(full, design)| {
+        let full = supply_number(path, full)?;
+        let design = supply_number(path, design)?;
+        (full > 0 && design > 0).then(|| (full.saturating_mul(100) / design).min(100) as u8)
+    })
+}
+
+fn battery_estimate(path: &Path, status: &str) -> Option<String> {
+    let charging = match status {
+        "Charging" => true,
+        "Discharging" => false,
+        _ => return None,
+    };
+    let minutes = [
+        ("energy_now", "energy_full", "power_now"),
+        ("charge_now", "charge_full", "current_now"),
+    ]
+    .into_iter()
+    .find_map(|(now, full, rate)| {
+        let now = supply_number(path, now)?;
+        let rate = supply_number(path, rate)?;
+        let remaining = if charging {
+            supply_number(path, full)?.checked_sub(now)?
+        } else {
+            now
+        };
+        (remaining > 0 && rate > 0).then(|| remaining.saturating_mul(60).div_ceil(rate))
+    })?;
+    match minutes {
+        1..=59 => Some(format!("{minutes}m")),
+        60..=1440 => Some(format!("{}h {:02}m", minutes / 60, minutes % 60)),
+        _ => None,
+    }
 }
 
 fn supply_text(path: &Path, name: &str) -> String {
@@ -67,6 +122,31 @@ mod tests {
         assert!(reading.charging);
         fs::write(battery.join("capacity"), "101").unwrap();
         assert_eq!(read_battery(&root).percent, None);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn battery_metrics_use_matching_units() {
+        let root =
+            std::env::temp_dir().join(format!("sonnet-battery-metrics-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        for (name, value) in [
+            ("energy_now", "15000000"),
+            ("energy_full", "30000000"),
+            ("charge_full", "4000000"),
+            ("charge_full_design", "5000000"),
+            ("current_now", "1000000"),
+        ] {
+            fs::write(root.join(name), value).unwrap();
+        }
+        assert_eq!(battery_health(&root), Some(80));
+        assert_eq!(battery_estimate(&root, "Discharging"), None);
+        fs::write(root.join("power_now"), "10000000").unwrap();
+        assert_eq!(
+            battery_estimate(&root, "Charging").as_deref(),
+            Some("1h 30m")
+        );
+        assert_eq!(battery_estimate(&root, "Full"), None);
         fs::remove_dir_all(root).unwrap();
     }
 

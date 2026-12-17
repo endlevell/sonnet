@@ -34,6 +34,9 @@ QtObject {
     readonly property bool batteryPluggedIn: glance?.battery?.plugged_in ?? false
     readonly property string batteryLabel: glance ? glance.battery.label : "No battery"
     readonly property string batteryDetail: glance ? glance.battery.detail : "Unavailable"
+    readonly property int batteryHealth: glance?.battery?.health ?? -1
+    readonly property int batteryCycles: glance?.battery?.cycle_count ?? -1
+    readonly property string batteryEstimate: glance?.battery?.estimate ?? ""
     property int nextId: 0
     property int subscriptionId: 0
     property bool established: false

@@ -1383,3 +1383,21 @@ weather disabled. The existing QuickShell session used 350,096 KiB RSS. Each
 recorded zero CPU ticks over a five-second sample. The isolated IPC check also
 verified that disabling capture reaped both watcher children and disabling
 weather cancelled the active request.
+
+## Battery & Power (2026-12-17)
+
+The Control Center fixture ran the release daemon with QuickShell software
+rendering on Void. It opened the battery panel, switched to Power saver,
+checked a refused change and an unavailable provider, then verified that the
+panel unloaded on Back. Ten-second settled samples reported the following RSS
+and CPU:
+
+| State | Daemon RSS | QuickShell RSS | Daemon CPU | QuickShell CPU |
+|---|---:|---:|---:|---:|
+| Battery & Power open | 7,340 KiB | 173,440 KiB | 0.0% | 0.0% |
+| Control Center open | 7,416 KiB | 184,196 KiB | 0.0% | 0.0% |
+| Collapsed | 7,416 KiB | 185,864 KiB | 0.0% | 0.0% |
+
+The collapsed sample recorded zero context switches for both processes.
+The profile test used a fixture provider. Battery data uses the existing
+kernel event monitor and adds no periodic sampling.

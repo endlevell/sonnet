@@ -79,6 +79,15 @@ elif tool == 'wpctl':
         state['volume'] = int(args[-1][:-1])
     else:
         state['muted'] = args[-1] == '1'
+elif tool == 'powerprofilesctl':
+    if args == ['list'] and not state.get('profiles_unavailable'):
+        for profile in ('balanced', 'power-saver'):
+            marker = '*' if profile == state.get('profile', 'balanced') else ' '
+            print(f'{marker} {profile}:\n    Driver: fixture')
+    elif args == ['set', 'power-saver'] and not state.get('refuse_profile'):
+        state['profile'] = 'power-saver'
+    else:
+        sys.exit(1)
 elif tool == 'pactl':
     if args == ['subscribe']:
         with state_path.with_suffix('.events').open() as events:
@@ -156,7 +165,7 @@ def main():
         shim = tools / "provider"
         shim.write_text(PROVIDER)
         shim.chmod(0o700)
-        for name in ["nmcli", "ip", "bluetoothctl", "wpctl", "hyprctl", "curl", "pactl"]:
+        for name in ["nmcli", "ip", "bluetoothctl", "wpctl", "hyprctl", "curl", "pactl", "powerprofilesctl"]:
             (tools / name).symlink_to(shim)
         providers = base / "providers.json"
         mixer_events = providers.with_suffix(".events")
@@ -249,6 +258,31 @@ def main():
                 assert state["wifi"] and state["bluetooth"] and state["network"] == "Studio 5G", state
                 assert state["network_transport"] == "wifi", state
                 call("ipc", "motion", "set", json.dumps({"timeScale": 0.25}))
+                assert state["power_profile"] == "balanced", state
+                call("ipc", "control", "set", "power_profile", "performance", valid=False)
+                probe("openBattery")
+                def battery_entering():
+                    pane = json.loads(probe("batteryPane"))
+                    return pane["reading"] and 0 < pane["opacity"] < 1 and 0 < pane["base"] < 1
+
+                wait_for(battery_entering, "battery pane crossfade")
+                wait_for(lambda: json.loads(probe("batteryPane"))["opacity"] == 1, "battery pane settled")
+                assert not json.loads(probe("batteryPane"))["performance"]
+                providers.write_text(json.dumps(dict(json.loads(providers.read_text()), refuse_profile=True)))
+                probe("selectPowerSaver")
+                wait_for(lambda: call("ipc", "control", "get")["error"] == "Power profile could not be changed",
+                         "power profile failure reported")
+                assert call("ipc", "control", "get")["power_profile"] == "balanced"
+                providers.write_text(json.dumps(dict(json.loads(providers.read_text()), refuse_profile=False)))
+                probe("selectPowerSaver")
+                wait_for(lambda: json.loads(probe("batteryPane"))["saver"], "confirmed power profile selection")
+                if args.measure:
+                    print("Battery & Power open:", json.dumps(measure({"daemon": daemon, "qs": qml})))
+                providers.write_text(json.dumps(dict(json.loads(providers.read_text()), profiles_unavailable=True)))
+                update("refresh", power_profiles=[], power_profile=None, error=None)
+                assert not json.loads(probe("batteryPane"))["saver"]
+                probe("closeBattery")
+                wait_for(lambda: not json.loads(probe("batteryPane"))["loaded"], "battery pane released after exit")
                 probe("openMixer")
                 def mixer_in_motion():
                     motion = json.loads(probe("mixerMotion"))

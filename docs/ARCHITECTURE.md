@@ -498,6 +498,17 @@ releases their textures on close. Downscaled PNGs in the private runtime
 directory supply initial previews on the next open. They are pruned when
 the corresponding windows close and removed on daemon shutdown.
 
+### Battery and power
+
+The Battery & Power detail pane loads when the user selects the Control Center
+battery badge. It uses the existing hardware monitor and the island glance
+snapshot for charge, health, cycles and estimated time. Linux power supply
+readings keep energy and charge units separate. Estimates follow hardware
+events and do not introduce a timer. Control Center reads the available and
+active profiles with the bounded `powerprofilesctl list` command, validates
+selection against the provider's list, and refreshes confirmed state after
+each change. The power menu retains its confirmation flow.
+
 ### Installed Hyprland desktop
 
 The setup helper stages a native Lua profile and verifies it with Hyprland

@@ -250,6 +250,8 @@ QtObject {
         + controlLevelHeight * 2 + controlGap * 4
     readonly property int controlPageHeight: controlFixedHeight + controlNotificationTop + controlNotificationRow * 2
         + grid * 3 + controlGap + controlStatusSpace
+    readonly property int batteryPowerHero: Math.max(grid * 13, fontBody * 3 + grid * 4)
+    readonly property int batteryPowerRow: Math.max(grid * 9, fontBody * 2 + grid * 3)
     readonly property int powerWidth: grid * 80
     readonly property int powerInset: spacing * 3
     readonly property int powerGap: spacing * 2

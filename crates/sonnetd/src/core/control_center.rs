@@ -144,6 +144,13 @@ impl ControlCenter {
                 "control center is already updating".into(),
             ));
         }
+        if let Update::Standard(Some(ControlAction::PowerProfile(profile))) = &change
+            && !next.power_profiles.contains(profile)
+        {
+            return Err(Error::InvalidArgs(
+                "This power profile is unavailable".into(),
+            ));
+        }
         next.busy = true;
         next.error = None;
         if let Update::Radio(RadioAction::Open(kind)) = &change {

@@ -82,6 +82,9 @@ T.Control {
     property bool batteryAvailable: false
     property bool charging: false
     property bool batteryPluggedIn: false
+    property int batteryHealth: -1
+    property int batteryCycles: -1
+    property string batteryEstimate: ""
     property string batteryText: "No battery"
     property string batteryDetail: "Unavailable"
     property bool mediaGlanceEnabled: true
@@ -130,6 +133,7 @@ T.Control {
     signal wallpaperSelectRequested(int offset)
     signal wallpaperApplyRequested()
     signal controlSettingRequested(string key, var value)
+    signal powerMenuRequested()
     signal controlRadioRequested(var args)
     signal notificationDismissRequested(real notificationId)
     signal bannerDismissRequested(real notificationId)
@@ -518,14 +522,19 @@ T.Control {
                 opened: controlContent.showPane
                 timeText: root.timeText
                 batteryText: root.batteryText
+                batteryDetail: root.batteryDetail
                 batteryPercent: root.batteryPercent
                 batteryAvailable: root.batteryAvailable
                 charging: root.charging
                 batteryPluggedIn: root.batteryPluggedIn
+                batteryHealth: root.batteryHealth
+                batteryCycles: root.batteryCycles
+                batteryEstimate: root.batteryEstimate
                 reducedMotion: root.reducedMotion
                 onSettingRequested: (key, value) => root.controlSettingRequested(key, value)
                 onRadioRequested: args => root.controlRadioRequested(args)
                 onNotificationDismissRequested: notificationId => root.notificationDismissRequested(notificationId)
+                onPowerMenuRequested: root.powerMenuRequested()
             }
         }
         IslandContent {

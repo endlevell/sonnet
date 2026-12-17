@@ -17,12 +17,13 @@ impl DesktopControls {
     }
 
     pub(crate) async fn read(&self) -> ControlSnapshot {
-        let ((wifi, network_transport, network), bluetooth, night_light, gamemode, sound) = tokio::join!(
+        let ((wifi, network_transport, network), bluetooth, night_light, gamemode, sound, profile) = tokio::join!(
             network(),
             bluetooth(),
             night_light(),
             game_mode(None),
-            sound()
+            sound(),
+            power_profile()
         );
         ControlSnapshot {
             wifi,
@@ -34,14 +35,18 @@ impl DesktopControls {
             brightness: self.backlight.level(),
             volume: sound.map(|(level, _)| level),
             muted: sound.is_some_and(|(_, muted)| muted),
+            power_profile: profile.0,
+            power_profiles: profile.1,
             ..ControlSnapshot::default()
         }
     }
 
     pub(crate) async fn apply(&self, action: &ControlAction) -> bool {
-        match *action {
-            ControlAction::Wifi(on) => run("nmcli", &["radio", "wifi", on_off(on)]).await.is_some(),
-            ControlAction::Bluetooth(on) => run("bluetoothctl", &["power", on_off(on)])
+        match action {
+            ControlAction::Wifi(on) => run("nmcli", &["radio", "wifi", on_off(*on)])
+                .await
+                .is_some(),
+            ControlAction::Bluetooth(on) => run("bluetoothctl", &["power", on_off(*on)])
                 .await
                 .is_some_and(|out| out.contains("succeeded")),
             ControlAction::NightLight(true) => {
@@ -50,8 +55,8 @@ impl DesktopControls {
             ControlAction::NightLight(false) => {
                 hyprsunset(&["identity"]).await.as_deref() == Some("ok")
             }
-            ControlAction::GameMode(on) => game_mode(Some(on)).await == Some(on),
-            ControlAction::Brightness(level) => self.backlight.set(level).await.is_some(),
+            ControlAction::GameMode(on) => game_mode(Some(*on)).await == Some(*on),
+            ControlAction::Brightness(level) => self.backlight.set(*level).await.is_some(),
             ControlAction::Volume(level) => run(
                 "wpctl",
                 &["set-volume", "-l", "1", AUDIO_SINK, &format!("{level}%")],
@@ -60,12 +65,40 @@ impl DesktopControls {
             .is_some(),
             ControlAction::Mute(muted) => run(
                 "wpctl",
-                &["set-mute", AUDIO_SINK, if muted { "1" } else { "0" }],
+                &["set-mute", AUDIO_SINK, if *muted { "1" } else { "0" }],
             )
             .await
             .is_some(),
+            ControlAction::PowerProfile(profile) => {
+                run("powerprofilesctl", &["set", profile]).await.is_some()
+            }
         }
     }
+}
+
+pub(crate) const POWER_PROFILES: [&str; 3] = ["power-saver", "balanced", "performance"];
+
+async fn power_profile() -> (Option<String>, Vec<String>) {
+    let output = run("powerprofilesctl", &["list"]).await.unwrap_or_default();
+    parse_power_profiles(&output)
+}
+
+fn parse_power_profiles(output: &str) -> (Option<String>, Vec<String>) {
+    let mut active = None;
+    let mut available = Vec::with_capacity(POWER_PROFILES.len());
+    for line in output.lines().map(str::trim) {
+        let name = line.trim_start_matches('*').trim().trim_end_matches(':');
+        if POWER_PROFILES.contains(&name)
+            && line.ends_with(':')
+            && !available.iter().any(|profile| profile == name)
+        {
+            if line.starts_with('*') {
+                active = Some(name.to_owned());
+            }
+            available.push(name.to_owned());
+        }
+    }
+    (active, available)
 }
 
 async fn game_mode(request: Option<bool>) -> Option<bool> {

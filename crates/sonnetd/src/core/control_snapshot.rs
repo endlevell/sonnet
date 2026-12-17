@@ -14,6 +14,8 @@ pub struct ControlSnapshot {
     pub brightness: Option<u8>,
     pub volume: Option<u8>,
     pub muted: bool,
+    pub power_profile: Option<String>,
+    pub power_profiles: Vec<String>,
     pub notifications: Option<Vec<ControlNotification>>,
     pub busy: bool,
     pub error: Option<&'static str>,
@@ -46,6 +48,7 @@ pub(crate) enum ControlAction {
     Brightness(u8),
     Volume(u8),
     Mute(bool),
+    PowerProfile(String),
 }
 
 impl ControlAction {
@@ -57,6 +60,7 @@ impl ControlAction {
             Self::GameMode(_) => "GameMode could not be changed",
             Self::Brightness(_) => "Brightness could not be changed",
             Self::Volume(_) | Self::Mute(_) => "Sound could not be changed",
+            Self::PowerProfile(_) => "Power profile could not be changed",
         }
     }
 }

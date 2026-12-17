@@ -53,6 +53,17 @@ ShellRoot {
             find(island, kind === "wifi" ? "controlNetworkTile" : "controlBluetoothTile").advancedRequested();
         }
         function closeRadio(): void { find(island, "controlCenter").closeRadio(); }
+        function openBattery(): void { find(island, "controlBatteryButton").click(); }
+        function closeBattery(): void { island.dismiss(); }
+        function selectPowerSaver(): void { find(island, "batteryProfile-power-saver").click(); }
+        function batteryPane(): string {
+            const detail = find(island, "controlBatteryPowerTransition");
+            return JSON.stringify({ loaded: detail.active, opacity: detail.opacity,
+                base: find(island, "controlMainPage").opacity,
+                reading: find(detail, "batteryPowerReading") !== null,
+                saver: find(detail, "batteryProfile-power-saver")?.Accessible.checked ?? false,
+                performance: find(detail, "batteryProfile-performance") !== null });
+        }
         function openMixer(): void { find(island, "controlSoundLevel").advancedRequested(); }
         function closeMixer(): void { island.dismiss(); }
         function mixerMotion(): string {

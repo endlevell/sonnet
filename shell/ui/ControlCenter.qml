@@ -7,11 +7,15 @@ FocusScope {
     objectName: "controlCenter"
     required property var snapshot
     required property string timeText
+    required property string batteryDetail
     required property string batteryText
     required property int batteryPercent
     required property bool batteryAvailable
     required property bool charging
     required property bool batteryPluggedIn
+    required property int batteryHealth
+    required property int batteryCycles
+    required property string batteryEstimate
     readonly property real notificationsHeight: Math.max(0, height - Tokens.controlFixedHeight
         - (snapshot.error ? Tokens.controlStatusSpace : 0))
     property bool opened: true
@@ -19,12 +23,15 @@ FocusScope {
     property string radioKind: ""
     property bool radioOpen: false
     property bool mixerOpen: false
-    readonly property bool detailOpen: radioOpen || mixerOpen
+    readonly property bool detailOpen: radioOpen || mixerOpen || batteryOpen
+    property bool batteryOpen: false
+    property real batteryProgress: batteryOpen ? 1 : 0
     property real mixerProgress: mixerOpen ? 1 : 0
     property real radioVisibility: radioOpen ? 0 : 1
     signal settingRequested(string key, var value)
     signal radioRequested(var args)
     signal notificationDismissRequested(real notificationId)
+    signal powerMenuRequested()
     readonly property var alerts: snapshot.notifications?.slice(0, Tokens.controlPreviewRows) ?? []
     readonly property bool busy: snapshot.busy === true
     readonly property bool wired: snapshot.network_transport === "ethernet"
@@ -32,12 +39,20 @@ FocusScope {
     onOpenedChanged: if (opened) {
         radioOpen = false;
         mixerOpen = false;
+        batteryOpen = false;
     }
     Behavior on mixerProgress {
         NumberAnimation {
             duration: Math.round((root.reducedMotion ? Motion.controlFeedbackDuration
                 : root.mixerOpen ? Motion.mixerEnterDuration : Motion.mixerExitDuration) / Motion.timeScale)
             easing.type: root.mixerOpen ? Motion.incomingEasing : Motion.outgoingEasing
+        }
+    }
+    Behavior on batteryProgress {
+        NumberAnimation {
+            duration: Math.round((root.reducedMotion ? Motion.controlFeedbackDuration
+                : root.batteryOpen ? Motion.mixerEnterDuration : Motion.mixerExitDuration) / Motion.timeScale)
+            easing.type: root.batteryOpen ? Motion.incomingEasing : Motion.outgoingEasing
         }
     }
     Behavior on radioVisibility {
@@ -89,13 +104,25 @@ FocusScope {
     }
 
     function back(): void {
-        if (mixerOpen) closeMixer();
+        if (batteryOpen) closeBattery();
+        else if (mixerOpen) closeMixer();
         else if (!radioPane.loadedItem?.cancelPassword()) closeRadio();
     }
 
     function closeDetail(): void {
-        if (mixerOpen) closeMixer();
+        if (batteryOpen) closeBattery();
+        else if (mixerOpen) closeMixer();
         else closeRadio();
+    }
+
+    function openBattery(): void {
+        batteryOpen = true;
+        Qt.callLater(() => { if (batteryOpen) batteryPane.item?.focusBack(); });
+    }
+
+    function closeBattery(): void {
+        batteryOpen = false;
+        batteryButton.forceActiveFocus();
     }
 
     function closeMixer(): void {
@@ -107,9 +134,9 @@ FocusScope {
         objectName: "controlMainPage"
         enabled: !root.detailOpen
         visible: !root.detailOpen || opacity > 0
-        opacity: root.radioVisibility * (1 - root.mixerProgress)
+        opacity: root.radioVisibility * (1 - root.mixerProgress) * (1 - root.batteryProgress)
         transform: Translate {
-            x: root.reducedMotion ? 0 : -Tokens.mixerPageTravel * root.mixerProgress / 2
+            x: root.reducedMotion ? 0 : -Tokens.mixerPageTravel * Math.max(root.mixerProgress, root.batteryProgress) / 2
         }
         x: Tokens.controlInset
         y: Tokens.controlInset
@@ -136,26 +163,48 @@ FocusScope {
                 font.family: Tokens.fontFamily
                 font.pixelSize: Tokens.fontCaption
             }
-            Row {
+            T.AbstractButton {
+                id: batteryButton
+                objectName: "controlBatteryButton"
+                hoverEnabled: true
+                focusPolicy: Qt.StrongFocus
+                rightPadding: Tokens.grid
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.controlGap
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.batteryText
-                    color: Theme.fgDim
-                    font.family: Tokens.fontFamily
-                    font.pixelSize: Tokens.fontBody
-                    font.features: { "tnum": 1 }
+                width: Tokens.grid * 20
+                height: Tokens.controlHeaderHeight
+                text: "Battery"
+                Accessible.name: "Battery and power"
+                Accessible.description: root.batteryText + ", " + root.batteryDetail
+                onClicked: root.openBattery()
+                background: Rectangle {
+                    radius: Tokens.radiusSmall
+                    color: batteryButton.pressed || batteryButton.visualFocus ? Theme.surfaceHighest
+                        : batteryButton.hovered ? Theme.surfaceRaised : "transparent"
                 }
-                BatteryIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Tokens.batteryWidth
-                    height: Tokens.batteryHeight
-                    available: root.batteryAvailable
-                    percent: root.batteryPercent
-                    charging: root.charging
-                    pluggedIn: root.batteryPluggedIn
+                contentItem: Item {
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.controlGap
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.batteryText
+                            color: Theme.fgDim
+                            font.family: Tokens.fontFamily
+                            font.pixelSize: Tokens.fontBody
+                            font.features: { "tnum": 1 }
+                        }
+                        BatteryIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Tokens.batteryWidth
+                            height: Tokens.batteryHeight
+                            available: root.batteryAvailable
+                            percent: root.batteryPercent
+                            charging: root.charging
+                            pluggedIn: root.batteryPluggedIn
+                        }
+                    }
                 }
             }
         }
@@ -391,6 +440,34 @@ FocusScope {
             active: root.mixerOpen && root.opened
             reducedMotion: root.reducedMotion
             onDone: root.closeMixer()
+        }
+    }
+
+    Loader {
+        id: batteryPane
+        objectName: "controlBatteryPowerTransition"
+        anchors.fill: parent
+        active: root.batteryOpen || root.batteryProgress > 0
+        enabled: root.batteryOpen
+        opacity: root.batteryProgress
+        transform: Translate {
+            x: root.reducedMotion ? 0 : Tokens.mixerPageTravel * (1 - root.batteryProgress)
+        }
+        sourceComponent: BatteryPowerPane {
+            snapshot: root.snapshot
+            batteryText: root.batteryText
+            batteryPercent: root.batteryPercent
+            batteryDetail: root.batteryDetail
+            batteryAvailable: root.batteryAvailable
+            batteryHealth: root.batteryHealth
+            batteryCycles: root.batteryCycles
+            batteryEstimate: root.batteryEstimate
+            charging: root.charging
+            batteryPluggedIn: root.batteryPluggedIn
+            reducedMotion: root.reducedMotion
+            onSettingRequested: (key, value) => root.settingRequested(key, value)
+            onBackRequested: root.closeBattery()
+            onPowerMenuRequested: root.powerMenuRequested()
         }
     }
 

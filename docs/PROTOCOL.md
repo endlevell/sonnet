@@ -143,6 +143,12 @@ retry `connect` with a third argument through the owner-only local socket.
 Credentials are passed to NetworkManager on stdin and are never included
 in snapshots.
 
+`control.changed` and `control.get` include the nullable `power_profile` and
+the `power_profiles` array. To set a listed profile while Control Center is
+open, send `control.set ["power_profile", "power-saver"]`. The provider
+determines whether `power-saver`, `balanced`, and `performance` are available.
+A missing provider returns an empty array.
+
 `control.mixer` requires Control Center to be open. Use `["get"]` to read
 `{streams, outputs}`, `["volume", streamId, percentage]` for volume from
 0 through 100, `["mute", streamId, boolean]` for mute, and
@@ -228,7 +234,7 @@ Example shape (readings below are illustrative):
 ```json
 {
   "clock": {"time":"14:08","date":"Sun, 29 November"},
-  "battery": {"percent":73,"charging":false,"plugged_in":false,"label":"73%","detail":"On battery"},
+  "battery": {"percent":73,"charging":false,"plugged_in":false,"label":"73%","detail":"On battery","health":86,"cycle_count":120,"estimate":"3h 15m"},
   "weather": {"temperature":"28°","location":"Tangerang","condition":"Partly cloudy","attribution":"Open-Meteo · 2026-11-29 14:00"}
 }
 ```
@@ -238,7 +244,10 @@ snapshot. Duplicate readings do not emit. Unknown battery percent is JSON null, 
 by unavailable labels. Unavailable weather uses `—°`; the daemon never fills in fake readings.
 Time is local, weather is Celsius for Tangerang in this slice. Clock changes are minute-aligned;
 battery changes come from kernel events and weather is demand-refreshed. `plugged_in`
-indicates external power, while `charging` reports whether the cell is charging. These are additive
+indicates external power, while `charging` reports whether the cell is charging.
+`health` is full capacity as a percent of design capacity, `cycle_count` is the
+reported cycle count, and `estimate` is display text for time to empty or full.
+Each field is null when unavailable. These are additive
 wire fields/events, so protocol version remains 1. Older QML can ignore the new event;
 new QML renders an unavailable glance if an older daemon omits it.
 

@@ -131,7 +131,9 @@ sonnet.on("island.glance", function(glance)
 end)
 ```
 
-The payload is described in PROTOCOL.md. The existing island set/get functions are unchanged.
+The battery snapshot includes nullable `health`, `cycle_count`, and `estimate`
+fields. See [the protocol](PROTOCOL.md#island-glance-snapshot-additive-v1-fields). The existing island set/get
+functions are unchanged.
 The clock produces at most one normal update per minute; repeated battery/weather readings
 are suppressed. No additional Lua namespace or weather location selector is introduced.
 

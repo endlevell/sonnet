@@ -3,7 +3,9 @@ use crate::{
     core::{ControlAction, ControlCenter},
     ipc::{Handler, arity, handler::Reply},
     services::{
-        Backlight, mixer,
+        Backlight,
+        desktop_controls::POWER_PROFILES,
+        mixer,
         radio::{RadioAction, RadioKind},
     },
 };
@@ -189,6 +191,11 @@ fn setting(key: &Value, value: &Value) -> Result<ControlAction> {
         Some("brightness") => ControlAction::Brightness(percent()?),
         Some("volume") => ControlAction::Volume(percent()?),
         Some("muted") => ControlAction::Mute(boolean(value)?),
+        Some("power_profile") => value
+            .as_str()
+            .filter(|profile| POWER_PROFILES.contains(profile))
+            .map(|profile| ControlAction::PowerProfile(profile.to_owned()))
+            .ok_or_else(|| Error::InvalidArgs("expected a power profile name".into()))?,
         _ => return Err(Error::InvalidArgs("unknown control center setting".into())),
     })
 }

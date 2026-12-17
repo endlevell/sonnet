@@ -29,6 +29,9 @@ pub(crate) struct BatteryReading {
     pub plugged_in: bool,
     pub label: String,
     pub detail: String,
+    pub health: Option<u8>,
+    pub cycle_count: Option<u32>,
+    pub estimate: Option<String>,
 }
 impl Default for BatteryReading {
     fn default() -> Self {
@@ -38,6 +41,9 @@ impl Default for BatteryReading {
             plugged_in: false,
             label: "No battery".into(),
             detail: "Unavailable".into(),
+            health: None,
+            cycle_count: None,
+            estimate: None,
         }
     }
 }

@@ -71,6 +71,15 @@ The mixer slides in from the right as Control Center recedes. Its header,
 outputs, and app rows settle in sequence, and the motion reverses on Back.
 Reduced motion keeps the fades.
 
+Select the battery badge in the top right to open **Battery & Power**.
+The panel shows the charge level, power source, and battery health and cycle
+count where the hardware reports them. Time until full or empty estimates
+use the current charging or discharge rate and can change with load.
+Power profiles require a working `powerprofilesctl` provider. The panel offers
+the profiles the provider exposes and highlights the confirmed selection.
+**Open power menu** opens the same confirmation flow as **Super+Q**.
+**Back** or **Esc** returns to Control Center.
+
 | Control | Desktop provider |
 |---|---|
 | Active network and Wi-Fi radio | Linux default routes via `ip`, device and radio state via NetworkManager's `nmcli` |
