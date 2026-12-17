@@ -486,6 +486,58 @@ def main():
                 call("ipc", "control", "dismiss", str(notification_id), valid=False)
                 update("refresh", error=None)
 
+                history_capture = Path(f"{capture}.history.png")
+                history_capture.unlink(missing_ok=True)
+                calendar_id = notify("Team calendar", "Updated the meeting time", "--expire-time=150",
+                                     "--hint=string:desktop-entry:fixture.calendar")
+                update_id = notify("System updates", "Three packages are available", "--app-name=Software",
+                                   "--expire-time=150")
+                assert calendar_id != update_id
+                wait_for(lambda: call("ipc", "notification", "get") is None, "history seed expiry")
+                action_sender = subprocess.Popen([
+                    "notify-send", "--app-name=Fixture Calendar", "--hint=string:desktop-entry:fixture.calendar",
+                    "--action=default=Open event", "--action=snooze=Snooze", "Design review",
+                    "Starts in 10 minutes.",
+                ], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                fixtures.callback(stop, action_sender)
+
+                def grouped_history():
+                    groups = call("ipc", "notification", "history")
+                    return groups if len(groups) == 2 and [group["app"] for group in groups] == [
+                        "Fixture Calendar", "Software"] else None
+
+                groups = wait_for(grouped_history, "desktop entry groups renamed apps")
+                action_id = groups[0]["items"][0]["id"]
+                assert [entry["id"] for entry in groups[0]["items"]] == [action_id, calendar_id]
+                assert groups[1]["items"][0]["id"] == update_id
+                assert groups[0]["items"][1]["actions"] == []
+                assert not call("ipc", "notification", "invoke", str(action_id), "missing")
+                assert not call("ipc", "notification", "invoke", str(calendar_id), "default")
+
+                probe("openHistory")
+                wait_for(lambda: int(probe("historyRows")) == 5
+                         and float(probe("historyOpacity")) == 1
+                         and probe("historyActionReady", action_id, "snooze").strip() == "true"
+                         and probe("historyActionFits", action_id, "snooze").strip() == "true",
+                         "history view renders grouped notifications and available actions")
+                probe("captureRadio", "history")
+                wait_for(history_capture.exists, "history capture")
+                if args.measure:
+                    print("Notification history open:", json.dumps(measure({"daemon": daemon, "qs": qml})))
+                probe("invokeHistoryAction", action_id, "snooze")
+                out, error = action_sender.communicate(timeout=5)
+                assert action_sender.returncode == 0 and out.strip() == "snooze", (out, error)
+                wait_for(lambda: probe("historyActionReady", action_id, "snooze").strip() == "false",
+                         "closed action is removed from the retained notification")
+                assert not call("ipc", "notification", "invoke", str(action_id), "snooze")
+                probe("clearHistory")
+                assert grouped_history()
+                probe("confirmClearHistory")
+                wait_for(lambda: call("ipc", "notification", "history") == []
+                         and int(probe("historyRows")) == 0, "clear history removes all groups")
+                probe("closeHistory")
+                wait_for(lambda: int(probe("historyRows")) == -1, "history unloads on Back")
+
                 call("ipc", "control", "toggle")
                 wait_for(lambda: 28 < (state := json.loads(probe("state")))["height"] < state["controlHeight"]
                          and state["moving"], "spring retract")
@@ -511,7 +563,7 @@ def main():
 
                 logs = (base / "qs.log").read_text()
                 assert not any(error in logs for error in ["TypeError", "ReferenceError", "Failed to load", "Cannot assign", "could not render", "could not read icon"]), logs
-                print("Control center IPC, provider actions, failures, notification dismissal, morph, reversal, and reduced motion passed.")
+                print("Control center IPC, provider actions, grouped history and actions, dismissal, morph, reversal, and reduced motion passed.")
                 print(f"Capture: {capture}")
             finally:
                 if qml is not None:

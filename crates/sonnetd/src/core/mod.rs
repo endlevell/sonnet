@@ -39,7 +39,9 @@ pub use glance::GlanceState;
 pub(crate) use glance::{BatteryReading, ClockReading, WeatherReading};
 mod notifications;
 pub use notifications::NotificationBanner;
-pub(crate) use notifications::{CLOSED, DISMISSED, Notifications};
+pub(crate) use notifications::{
+    CLOSED, DISMISSED, NotificationRequest, NotificationSignal, Notifications,
+};
 
 mod recorder;
 pub(crate) use recorder::Recorder;

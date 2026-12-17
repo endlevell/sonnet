@@ -1,4 +1,4 @@
-use crate::core::{CLOSED, Notifications};
+use crate::core::{CLOSED, NotificationRequest, NotificationSignal, Notifications};
 use std::{collections::HashMap, future::pending, rc::Rc, time::Duration};
 use tokio::{
     sync::{mpsc, oneshot},
@@ -14,15 +14,7 @@ struct NotificationBus {
 }
 
 enum Request {
-    Notify {
-        app: String,
-        summary: String,
-        body: String,
-        replacement: u32,
-        timeout: i32,
-        transient: bool,
-        reply: oneshot::Sender<u32>,
-    },
+    Notify(NotificationRequest, oneshot::Sender<u32>),
     Close {
         id: u32,
         reply: oneshot::Sender<bool>,
@@ -32,7 +24,7 @@ enum Request {
 #[zbus::interface(name = "org.freedesktop.Notifications")]
 impl NotificationBus {
     fn get_capabilities(&self) -> Vec<&'static str> {
-        vec!["body"]
+        vec!["body", "actions"]
     }
 
     #[zbus(out_args("name", "vendor", "version", "spec_version"))]
@@ -48,24 +40,36 @@ impl NotificationBus {
         _app_icon: String,
         summary: String,
         body: String,
-        _actions: Vec<String>,
+        actions: Vec<String>,
         hints: HashMap<String, OwnedValue>,
         expire_timeout: i32,
     ) -> fdo::Result<u32> {
         let (reply, response) = oneshot::channel();
+        let hint = |name| {
+            hints
+                .get(name)
+                .and_then(|value| bool::try_from(value).ok())
+                .unwrap_or(false)
+        };
         self.requests
-            .send(Request::Notify {
-                app: app_name,
-                summary,
-                body,
-                replacement: replaces_id,
-                timeout: expire_timeout,
-                transient: hints
-                    .get("transient")
-                    .and_then(|value| bool::try_from(value).ok())
-                    .unwrap_or(false),
+            .send(Request::Notify(
+                NotificationRequest {
+                    app: app_name,
+                    desktop_entry: hints
+                        .get("desktop-entry")
+                        .and_then(|value| <&str>::try_from(value).ok())
+                        .unwrap_or_default()
+                        .into(),
+                    summary,
+                    body,
+                    replacement: replaces_id,
+                    timeout: expire_timeout,
+                    transient: hint("transient"),
+                    resident: hint("resident"),
+                    actions,
+                },
                 reply,
-            })
+            ))
             .await
             .map_err(|_| unavailable())?;
         response.await.map_err(|_| unavailable())
@@ -89,6 +93,13 @@ impl NotificationBus {
         context: &zbus::object_server::SignalEmitter<'_>,
         id: u32,
         reason: u32,
+    ) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    async fn action_invoked(
+        context: &zbus::object_server::SignalEmitter<'_>,
+        id: u32,
+        action_key: &str,
     ) -> zbus::Result<()>;
 }
 
@@ -131,8 +142,8 @@ pub(crate) async fn run_notification_bus(service: Rc<Notifications>) {
         let deadline = service.deadline();
         tokio::select! {
             Some(request) = requests.recv() => match request {
-                Request::Notify { app, summary, body, replacement, timeout, transient, reply } => {
-                    let _ = reply.send(service.push(&app, &summary, &body, replacement, timeout, transient));
+                Request::Notify(notification, reply) => {
+                    let _ = reply.send(service.push(notification));
                 }
                 Request::Close { id, reply } => {
                     let _ = reply.send(service.close(id, CLOSED));
@@ -144,19 +155,28 @@ pub(crate) async fn run_notification_bus(service: Rc<Notifications>) {
                 else { pending::<()>().await }
             } => service.expire(),
         }
-        for (id, reason) in service.take_closed() {
-            if let Some(bus) = &bus
-                && let Err(error) = bus
-                    .emit_signal(
-                        None::<&str>,
-                        PATH,
-                        NAME,
-                        "NotificationClosed",
-                        &(id, reason),
-                    )
-                    .await
-            {
-                eprintln!("sonnetd: notification close signal: {error}");
+        let signals = service.take_signals();
+        if let Some(bus) = &bus {
+            for signal in signals {
+                let result = match signal {
+                    NotificationSignal::ActionInvoked(id, key) => {
+                        bus.emit_signal(None::<&str>, PATH, NAME, "ActionInvoked", &(id, key))
+                            .await
+                    }
+                    NotificationSignal::Closed(id, reason) => {
+                        bus.emit_signal(
+                            None::<&str>,
+                            PATH,
+                            NAME,
+                            "NotificationClosed",
+                            &(id, reason),
+                        )
+                        .await
+                    }
+                };
+                if let Err(error) = result {
+                    eprintln!("sonnetd: notification signal: {error}");
+                }
             }
         }
     }

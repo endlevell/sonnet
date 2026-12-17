@@ -170,6 +170,22 @@ The renderer sends
 `notification.dismiss(id)` when the user dismisses the banner. The daemon also accepts
 desktop notification requests over the freedesktop session D-Bus interface.
 
+`notification.history` returns an array of app groups in newest-activity order.
+Each group has `{key, desktop_entry, app, items}`. The `desktop_entry` flag
+indicates whether the group key is a desktop entry ID or an app name. Items are
+newest first and have `{id, summary, body, received_at, actions}`. The timestamp
+is seconds since the Unix epoch and each action has `{key, label}`. Transient
+notifications are omitted. History is held in memory across banner expiry and
+ends when the daemon exits. Clients can refresh the snapshot on
+`notification.changed` while displaying History.
+
+`notification.invoke(id, key)` returns true when an active notification accepts
+the selected action and false if the ID or key is stale. The daemon emits
+the original key as a D-Bus `ActionInvoked` signal. A non-resident notification
+is then closed and its text remains in History. `control.dismiss(id)` removes a
+single entry while Control Center is open. `notification.clear` clears all
+history entries, signals dismissal for those still active, and returns null.
+
 ## Power menu (additive v1 target/event)
 
 `power.toggle` opens the menu or collapses it when already open. After subscribing,

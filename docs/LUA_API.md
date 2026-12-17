@@ -26,7 +26,7 @@ return { state = sonnet.island.get(), args = args }
 | `sonnet.timer(ms, fn)` | One-shot callback after a delay; returns task id |
 | `sonnet.interval(ms, fn)` | Repeats with a delay after each callback; returns task id |
 | `sonnet.log.info/warn/error(message)` | Writes a level-tagged message to daemon stderr |
-| `sonnet.notify{...}` | Emits a `notify` object event. A string `title` (or `summary`) or `body` also creates a shell notification using the selected presentation. |
+| `sonnet.notify{...}` | Emits a `notify` object event. A string `title` (or `summary`) or `body` creates a shell notification in the Sonnet section of the session's history. App-defined action buttons use the desktop notification D-Bus interface. |
 
 Use `sonnet.on("brightness.changed", fn)` to observe changes to the internal
 panel brightness. The callback receives the confirmed percentage.

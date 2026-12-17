@@ -192,7 +192,7 @@ subscription as soon as it closes.
 
 The daemon receives standard desktop notifications on the session D-Bus. A bounded
 channel forwards requests from zbus to reactor-owned state. The service retains up to
-24 recent notifications and sleeps until the next expiry. Expiring a
+50 recent notifications in memory and sleeps until the next expiry. Expiring a
 notification sends the D-Bus close signal while retaining the card for
 Control Center. Transient notifications are removed at expiry.
 Banners use the island loader by default, with open menus taking priority.
@@ -203,8 +203,17 @@ wallpaper selection step. Playback uses local assets and needs no idle player.
 Control Center renders cards for the two most recent notifications and owns the Focus toggle
 over the same service. QuickShell reconciles the visible rows by notification ID so it can
 animate arrivals, removals, and changes in position independently of provider updates.
-The implementation supports plain-text summaries and bodies,
-replacement IDs, timeouts, and close signals. Lua can also send a local banner.
+The History button loads a grouped view inside Control Center. The daemon groups
+by desktop entry when supplied and by app name otherwise, with the most recently
+active group first. Transient alerts stay out of History. The view requests a
+snapshot when opened and after notification changes, and unloads when closed.
+Dismissal removes individual entries and Clear all removes the current session's
+history. History ends when the daemon exits.
+Active notifications can expose app-defined actions. Sonnet emits the standard
+D-Bus action signal and retires non-resident actions after the first invocation.
+Client timeouts still apply. For actionable notifications that use the server's
+default timeout, the banner fades on schedule and the actions remain available
+until used, dismissed, or withdrawn. Lua can send plain-text local notifications.
 At Hyprland startup, the session helper can inherit the compositor's D-Bus
 address. It releases a matching Mako owner only after Sonnet queues for the
 name, using a stable process handle and checking the owner's Wayland socket.

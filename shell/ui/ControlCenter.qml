@@ -23,7 +23,8 @@ FocusScope {
     property string radioKind: ""
     property bool radioOpen: false
     property bool mixerOpen: false
-    readonly property bool detailOpen: radioOpen || mixerOpen || batteryOpen
+    property bool historyOpen: false
+    readonly property bool detailOpen: radioOpen || mixerOpen || batteryOpen || historyOpen
     property bool batteryOpen: false
     readonly property int preferredPageHeight: batteryOpen ? Math.min(Tokens.controlPageHeight, Tokens.batteryPowerPageHeight)
         : Tokens.controlPageHeight
@@ -42,6 +43,7 @@ FocusScope {
         radioOpen = false;
         mixerOpen = false;
         batteryOpen = false;
+        historyOpen = false;
     }
     Behavior on mixerProgress {
         NumberAnimation {
@@ -106,15 +108,24 @@ FocusScope {
     }
 
     function back(): void {
-        if (batteryOpen) closeBattery();
+        if (historyOpen) {
+            if (!historyPane.loadedItem?.cancelPrompt()) closeHistory();
+        }
+        else if (batteryOpen) closeBattery();
         else if (mixerOpen) closeMixer();
         else if (!radioPane.loadedItem?.cancelPrompt()) closeRadio();
     }
 
     function closeDetail(): void {
-        if (batteryOpen) closeBattery();
+        if (historyOpen) closeHistory();
+        else if (batteryOpen) closeBattery();
         else if (mixerOpen) closeMixer();
         else closeRadio();
+    }
+
+    function closeHistory(): void {
+        historyOpen = false;
+        historyButton.forceActiveFocus();
     }
 
     function openBattery(): void {
@@ -136,7 +147,7 @@ FocusScope {
         objectName: "controlMainPage"
         enabled: !root.detailOpen
         visible: !root.detailOpen || opacity > 0
-        opacity: root.radioVisibility * (1 - root.mixerProgress) * (1 - root.batteryProgress)
+        opacity: root.radioVisibility * (1 - root.mixerProgress) * (1 - root.batteryProgress) * (1 - historyPane.opacity)
         transform: Translate {
             x: root.reducedMotion ? 0 : -Tokens.mixerPageTravel * Math.max(root.mixerProgress, root.batteryProgress) / 2
         }
@@ -313,12 +324,42 @@ FocusScope {
             color: Theme.surface
             Text {
                 x: Tokens.controlGap
-                y: Tokens.controlLabelTop
+                y: (Tokens.controlNotificationTop - height) / 2
                 text: "Notifications"
                 color: Theme.fg
                 font.family: Tokens.fontFamily
                 font.pixelSize: Tokens.controlLabelFont
                 font.weight: Font.DemiBold
+            }
+            T.AbstractButton {
+                id: historyButton
+                objectName: "controlNotificationHistoryButton"
+                anchors.right: parent.right
+                anchors.rightMargin: Tokens.controlGap
+                y: (Tokens.controlNotificationTop - height) / 2
+                height: Tokens.controlIconButton
+                implicitWidth: implicitContentWidth + Tokens.controlGap * 2
+                text: "History"
+                hoverEnabled: true
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: "Notification history"
+                onClicked: {
+                    root.historyOpen = true;
+                    Qt.callLater(() => { if (root.historyOpen) historyPane.loadedItem?.focusBack(); });
+                }
+                background: Rectangle {
+                    radius: height / 2
+                    color: historyButton.pressed || historyButton.visualFocus ? Theme.surfaceHighest
+                        : historyButton.hovered ? Theme.surfaceRaised : "transparent"
+                }
+                contentItem: Text {
+                    text: historyButton.text
+                    color: historyButton.hovered || historyButton.visualFocus ? Theme.fg : Theme.fgDim
+                    font.family: Tokens.fontFamily
+                    font.pixelSize: Tokens.fontBody
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
             }
             Column {
                 objectName: "controlNotificationsEmpty"
@@ -409,6 +450,23 @@ FocusScope {
             font.pixelSize: Tokens.fontBody
             Accessible.role: Accessible.StaticText
             onTextChanged: { if (root.snapshot.error) Accessible.announce(text, Accessible.Polite); }
+        }
+    }
+
+    IslandPane {
+        id: historyPane
+        objectName: "controlNotificationHistoryPane"
+        anchors.fill: parent
+        selected: root.historyOpen && root.opened
+        reducedMotion: root.reducedMotion
+        fadeOnly: true
+        enterDelay: 0
+        enterDuration: Math.round(Motion.incomingDuration / Motion.timeScale)
+        exitDuration: Math.round(Motion.outgoingDuration / Motion.timeScale)
+        sourceComponent: NotificationHistoryPane {
+            reducedMotion: root.reducedMotion
+            onBackRequested: root.closeHistory()
+            onDismissRequested: id => root.notificationDismissRequested(id)
         }
     }
 

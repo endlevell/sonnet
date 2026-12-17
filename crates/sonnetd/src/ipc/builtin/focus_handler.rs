@@ -86,7 +86,7 @@ impl FocusHandler {
                 Mode::Focus => "Focus session complete",
                 Mode::Break => "Break complete",
             };
-            notifications.push("Sonnet", title, "", 0, -1, false);
+            notifications.push_local(title, "");
         }));
     }
 

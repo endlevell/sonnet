@@ -243,6 +243,8 @@ QtObject {
     readonly property int controlNotificationTop: grid * 6
     readonly property int controlNotificationRow: grid * 13
     readonly property int controlNotificationBadge: grid * 7
+    readonly property int notificationHistoryHeader: Math.max(grid * 10, fontBody + grid * 5)
+    readonly property int notificationHistoryAction: Math.max(grid * 7, fontBody + grid * 3)
     readonly property int controlStatusHeight: grid * 4
     readonly property int controlStatusSpace: controlGap + controlStatusHeight
     readonly property int controlRadioRow: grid * 11 + Math.max(0, fontBody - 11) * 2

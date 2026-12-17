@@ -1424,3 +1424,20 @@ mutations used fixture providers. Both panels were rendered in QuickShell.
 
 Samples used the release daemon and QuickShell software rendering on Void over
 10 seconds per state. The panel adds no polling or persistent discovery process.
+
+## Grouped notification history
+
+The Control Center fixture rendered two app groups in QuickShell, kept expired
+messages, and delivered an action from the history pane to a waiting
+`notify-send` client over a private session bus. It checked that the action
+buttons fit within their card, history updates after action invocation,
+clearing requires confirmation, and the view unloads on Back.
+
+| State | Daemon RSS | QuickShell RSS | Daemon CPU | QuickShell CPU |
+|---|---:|---:|---:|---:|
+| Notification history open | 7,612 KiB | 188,132 KiB | 0.0% | 0.0% |
+| Collapsed | 7,612 KiB | 186,476 KiB | 0.0% | 0.0% |
+
+Each sample ran for 10 seconds with the release daemon and QuickShell software
+rendering. Both processes recorded zero context switches in the collapsed
+sample. History uses the existing notification change event and adds no polling.

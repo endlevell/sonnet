@@ -53,6 +53,23 @@ ShellRoot {
     }
     IpcHandler {
         target: "probe"
+        function openHistory(): void { find(island, "controlNotificationHistoryButton").click(); }
+        function historyActionReady(id: string, key: string): bool {
+            return find(island, "notificationHistoryAction-" + id + "-" + key)?.enabled ?? false;
+        }
+        function invokeHistoryAction(id: string, key: string): void {
+            find(island, "notificationHistoryAction-" + id + "-" + key).click();
+        }
+        function historyActionFits(id: string, key: string): bool {
+            const button = find(island, "notificationHistoryAction-" + id + "-" + key);
+            const card = button?.parent.parent.parent;
+            return card ? button.mapToItem(card, 0, button.height).y <= card.height : false;
+        }
+        function historyOpacity(): real { return find(island, "controlNotificationHistoryPane")?.opacity ?? 0; }
+        function historyRows(): int { return find(island, "notificationHistoryList")?.count ?? -1; }
+        function clearHistory(): void { find(island, "notificationHistoryClear").click(); }
+        function confirmClearHistory(): void { find(island, "notificationHistoryConfirmClear").click(); }
+        function closeHistory(): void { island.dismiss(); }
         function openRadio(kind: string): void {
             find(island, kind === "wifi" ? "controlNetworkTile" : "controlBluetoothTile").advancedRequested();
         }
