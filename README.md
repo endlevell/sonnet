@@ -36,7 +36,7 @@ Hyprland. The installer supports package setup on **Arch-based Linux, Void,
 Debian/Ubuntu-based Linux, Fedora, and openSUSE** with compatible repositories.
 See the [setup guide](docs/SETUP.md#prerequisites) for release requirements.
 
-From a TTY with Hyprland closed, run:
+Run this from a terminal inside Hyprland or from a TTY:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/refs/heads/main/install.sh | bash

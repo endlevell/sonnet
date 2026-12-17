@@ -75,7 +75,7 @@ install_dependencies() (
             wanted=(base-devel git python lua glib2 hyprland quickshell qt6-wayland qt6-quicktimeline
                     qt6-svg awww imagemagick dbus pipewire pipewire-pulse wireplumber libpulse
                     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk wl-clipboard cliphist grim
-                    slurp kitty libnotify xdg-utils networkmanager bluez bluez-utils ttf-jetbrains-mono-nerd)
+                    slurp kitty libnotify polkit-gnome xdg-utils networkmanager bluez bluez-utils ttf-jetbrains-mono-nerd)
             if ! command -v cargo >/dev/null || ! command -v rustc >/dev/null; then
                 wanted+=(rust)
             fi
@@ -91,7 +91,7 @@ install_dependencies() (
             wanted=(git python3 lua glib gcc make pkgconf hyprland quickshell qt6-wayland
                     qt6-quicktimeline qt6-svg awww ImageMagick dbus pipewire wireplumber
                     pulseaudio-utils xdg-desktop-portal-hyprland xdg-desktop-portal-gtk wl-clipboard
-                    cliphist grim slurp kitty libnotify xdg-utils NetworkManager bluez)
+                    cliphist grim slurp kitty libnotify polkit-gnome xdg-utils NetworkManager bluez)
             if ! command -v cargo >/dev/null || ! command -v rustc >/dev/null; then
                 wanted+=(rust)
             fi
@@ -110,7 +110,7 @@ install_dependencies() (
                     wanted=(build-essential git python3 lua5.4 pkg-config libglib2.0-bin
                             qt6-wayland qml6-module-qtquick-timeline libqt6svg6 imagemagick dbus
                             pipewire-bin pipewire-pulse wireplumber pulseaudio-utils xdg-desktop-portal-hyprland
-                            xdg-desktop-portal-gtk wl-clipboard cliphist grim slurp kitty libnotify-bin
+                            xdg-desktop-portal-gtk wl-clipboard cliphist grim slurp kitty libnotify-bin policykit-1-gnome
                             xdg-utils network-manager bluez)
                     ;;
                 dnf)
@@ -118,7 +118,7 @@ install_dependencies() (
                     wanted=(gcc gcc-c++ make git python3 lua pkgconf-pkg-config glib2
                             qt6-qtwayland qt6-qtquicktimeline qt6-qtsvg ImageMagick dbus-tools pipewire-utils
                             pipewire-pulseaudio wireplumber pulseaudio-utils xdg-desktop-portal-hyprland
-                            xdg-desktop-portal-gtk wl-clipboard cliphist grim slurp kitty libnotify
+                            xdg-desktop-portal-gtk wl-clipboard cliphist grim slurp kitty libnotify polkit-gnome
                             xdg-utils NetworkManager bluez)
                     ;;
                 zypper)
@@ -126,7 +126,7 @@ install_dependencies() (
                     wanted=(gcc gcc-c++ make git python3 lua54 pkg-config glib2-tools
                             qt6-wayland qt6-quicktimeline-imports libQt6Svg6 ImageMagick dbus-1 pipewire-tools
                             pipewire-pulseaudio wireplumber pulseaudio-utils xdg-desktop-portal-hyprland
-                            xdg-desktop-portal-gtk wl-clipboard cliphist grim slurp kitty libnotify-tools
+                            xdg-desktop-portal-gtk wl-clipboard cliphist grim slurp kitty libnotify-tools polkit-gnome
                             xdg-utils NetworkManager bluez)
                     ;;
             esac
@@ -269,7 +269,7 @@ install_dependencies() (
 install_sonnet() (
     set -euo pipefail
 
-    local ref=v0.1.0-preview.1
+    local ref=v0.1.0-preview.2
     case "$#:${1:-}" in
         0:) ;;
         1:--dev) ref=main ;;
@@ -280,11 +280,6 @@ install_sonnet() (
         printf '%s\n' 'Run the Sonnet installer as your desktop user.' >&2
         exit 1
     fi
-    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} || -n ${WAYLAND_DISPLAY:-} ]]; then
-        printf '%s\n' 'Log out of Hyprland and run this command from a TTY.' >&2
-        exit 1
-    fi
-
     if ! { exec 3<>/dev/tty; } 2>/dev/null; then
         printf '%s\n' 'The Sonnet installer needs an interactive terminal. For unattended setup, see docs/SETUP.md.' >&2
         exit 1
@@ -304,9 +299,15 @@ install_sonnet() (
     done
 
     local checkout="${XDG_DATA_HOME:-$HOME/.local/share}/sonnet/checkout"
+    local reuse_checkout=false
     if [[ $choice == 1 && ( -e $checkout || -L $checkout ) ]]; then
-        printf 'Sonnet checkout already exists at %s. See the setup guide to continue from that checkout.\n' "$checkout" >&2
-        exit 1
+        if [[ -f $checkout/Cargo.toml && -x $checkout/integrations/hyprland/desktop ]] &&
+           confirm "Reuse the existing Sonnet checkout at $checkout and continue setup?"; then
+            reuse_checkout=true
+        else
+            printf 'Sonnet checkout already exists at %s. Move it aside or continue from that checkout manually.\n' "$checkout" >&2
+            exit 1
+        fi
     fi
 
     local staging_parent=${TMPDIR:-/tmp}
@@ -344,17 +345,21 @@ install_sonnet() (
         exit 1
     fi
 
-    local repository=https://github.com/endlevell/sonnet.git
-    if [[ $ref == main ]]; then
-        git clone --depth 1 --branch main "$repository" "$stage/source"
-    else
-        git init -q "$stage/source"
-        git -C "$stage/source" remote add origin "$repository"
-        git -C "$stage/source" fetch --depth 1 origin "refs/tags/$ref:refs/tags/$ref"
-        git -C "$stage/source" checkout -q --detach "refs/tags/$ref"
+    local source_dir=$checkout
+    if ! $reuse_checkout; then
+        source_dir=$stage/source
+        local repository=https://github.com/endlevell/sonnet.git
+        if [[ $ref == main ]]; then
+            git clone --depth 1 --branch main "$repository" "$source_dir"
+        else
+            git init -q "$source_dir"
+            git -C "$source_dir" remote add origin "$repository"
+            git -C "$source_dir" fetch --depth 1 origin "refs/tags/$ref:refs/tags/$ref"
+            git -C "$source_dir" checkout -q --detach "refs/tags/$ref"
+        fi
     fi
-    printf 'Source commit: %s\n' "$(git -C "$stage/source" rev-parse HEAD)" >&3
-    "$stage/source/integrations/hyprland/desktop" setup preview
+    printf 'Source commit: %s\n' "$(git -C "$source_dir" rev-parse HEAD)" >&3
+    "$source_dir/integrations/hyprland/desktop" setup preview
     if [[ $choice != 1 ]]; then exit 0; fi
 
     if ! confirm "Install to $checkout and apply the Sonnet profile?"; then
@@ -362,20 +367,26 @@ install_sonnet() (
         exit 0
     fi
 
-    cd -- "$stage/source"
+    cd -- "$source_dir"
     printf '\nBuilding Sonnet…\n'
     cargo build --locked --release --bins --target-dir target
-    if [[ -f $stage/bundled-tools ]]; then bundled_tools "$stage/source" "$stage"; fi
-    mv -T -n -- "$stage/source" "$checkout"
-    if [[ -e $stage/source ]]; then
-        printf 'Another checkout appeared at %s. Installation stopped.\n' "$checkout" >&2
-        exit 1
+    if [[ -f $stage/bundled-tools ]]; then bundled_tools "$source_dir" "$stage"; fi
+    if ! $reuse_checkout; then
+        mv -T -n -- "$source_dir" "$checkout"
+        if [[ -e $source_dir ]]; then
+            printf 'Another checkout appeared at %s. Installation stopped.\n' "$checkout" >&2
+            exit 1
+        fi
     fi
     cd -- "$checkout"
     if [[ -f $stage/bundled-tools ]]; then export PATH="$checkout/.sonnet-tools/bin:$PATH"; fi
     printf '\nApplying the Sonnet desktop profile…\n'
     ./integrations/hyprland/desktop setup install
-    printf '\nLog in to Hyprland to start Sonnet.\n'
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && -n ${WAYLAND_DISPLAY:-} ]]; then
+        printf '\nSonnet is active. No logout or reboot is required.\n'
+    else
+        printf '\nLog in to Hyprland to start Sonnet.\n'
+    fi
 )
 
 install_sonnet "$@"

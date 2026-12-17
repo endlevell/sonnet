@@ -20,9 +20,10 @@ after installing.
   `gdbus`, `awww`, `awww-daemon`, pywal (`wal`), `wl-paste`, `wl-copy`,
   `cliphist`, `grim`, `slurp`, and Kitty. Install JetBrainsMono Nerd Font
   Mono to match the bundled terminal profile's typography.
-- **Session services:** a Wayland and D-Bus session, PipeWire with WirePlumber
-  for audio, and `xdg-desktop-portal-hyprland` for screen sharing. GPU Screen
-  Recorder is optional. Online weather uses `curl`.
+- **Session services:** a Wayland and D-Bus session, a graphical polkit agent
+  such as `polkit-gnome`, PipeWire with WirePlumber for audio, and
+  `xdg-desktop-portal-hyprland` for screen sharing. GPU Screen Recorder is
+  optional. Online weather uses `curl`.
 
 The desktop profile is installed per-user. Manual setup and other distributions
 require installing dependencies through your usual package sources.
@@ -40,18 +41,18 @@ and integrating automatic idle locking.
 
 ## Quick install
 
-From a TTY with Hyprland closed, run:
+Run this from a terminal inside Hyprland or from a TTY:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/refs/heads/main/install.sh | bash
 ```
 
-The installer defaults to the `v0.1.0-preview.1` source tag and prints the
+The installer defaults to the `v0.1.0-preview.2` source tag and prints the
 selected commit. The release includes a source archive and SHA-256 checksum.
 System Health shows the version reported by the installed CLI.
 
 For an offline source checkout, download the source archive and `SHA256SUMS`
-from the [preview release](https://github.com/endlevell/sonnet/releases/tag/v0.1.0-preview.1)
+from the [preview release](https://github.com/endlevell/sonnet/releases/tag/v0.1.0-preview.2)
 into the same directory. Run `sha256sum -c SHA256SUMS` before extracting it.
 Dependency installation and the first Cargo build may still require network access.
 
@@ -108,10 +109,10 @@ git clone https://github.com/endlevell/sonnet.git
 cd sonnet
 cargo build --locked --release --bins
 ```
-Run the installer from the checkout. It is best to deploy from a TTY with
-Hyprland closed because a running compositor may reload changed config files.
-Use the normal Hyprland login after installation. If your login explicitly
-selects a different config file, point it at the installed `hyprland.lua`.
+Run the installer from the checkout. When Hyprland is running, setup reloads
+the configuration and starts Sonnet in the current session. If your login
+explicitly selects a different config file, point it at the installed
+`hyprland.lua`.
 The manual setup command runs without prompts. Use `setup preview` to review
 the takeover before running `setup install`.
 
@@ -172,7 +173,8 @@ Run this from your Sonnet checkout. For quick installs, that directory is
 ./integrations/hyprland/desktop setup undo
 ```
 
-Run undo from a TTY after logging out of Hyprland, then log back in. The
+Run undo from a terminal or TTY. A live Hyprland session reloads the restored
+configuration automatically. The
 restore record includes original file modes and
 symlink targets. If you edited a managed file after install, the undo command
 saves its contents in a private JSON file and prints the location before

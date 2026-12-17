@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from common import DesktopError, Paths, atomic_write, locked, need
+from common import DesktopError, Paths, atomic_write, locked, need, run
 from theme.applications import config_home, detected_apps, install_app_themes, managed_preferences
 
 from . import cursor
@@ -22,6 +22,10 @@ BINARY = CHECKOUT / 'target/release/sonnet'
 GENERATED = 'config/sonnet-generated.lua'
 FILES = ('hyprland.lua', 'xdph.conf', GENERATED)
 HEADER = '-- Installed by Sonnet desktop setup.\n'
+POLKIT_AGENTS = (
+    '/usr/libexec/polkit-gnome-authentication-agent-1',
+    '/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1',
+)
 
 
 def lua(value):
@@ -39,6 +43,7 @@ def profile(paths):
     tools = CHECKOUT / '.sonnet-tools/bin'
     tools_path = (f'hl.env("PATH", {lua(str(tools) + ":")} .. (os.getenv("PATH") or "/usr/bin"))'
                   if tools.is_dir() else '')
+    polkit_agent = next((path for path in POLKIT_AGENTS if Path(path).is_file()), '')
     source = HEADER + '\n'.join((
         f'local root = {lua(str(paths.root))}',
         'package.path = root .. "/?.lua;" .. package.path',
@@ -51,7 +56,10 @@ def profile(paths):
         f'hl.env("XCURSOR_SIZE", {lua(str(cursor.SIZE))})',
         f'local sonnet_desktop = {lua(shlex.quote(str(desktop)))}',
         f'sonnet_cli = {lua(shlex.quote(str(BINARY)))}',
-        (INTEGRATION / 'setup/profile.lua').read_text(),
+        (INTEGRATION / 'setup/profile.lua').read_text().replace(
+            '    hl.exec_cmd("/usr/libexec/polkit-gnome-authentication-agent-1")\n',
+            f'    hl.exec_cmd({lua(polkit_agent)})\n' if polkit_agent else '',
+        ),
         'require("config.sonnet-generated")\n',
     ))
     picker = str(INTEGRATION / 'sonnet-xdph-picker')
@@ -149,6 +157,20 @@ def verify(paths, files):
             raise DesktopError('Hyprland rejected the staged config.\n' + result.stdout.strip() + '\n' + result.stderr.strip())
 
 
+def activate_live(paths):
+    """Reload and start the new profile when setup runs inside Hyprland."""
+    if not (paths.signature and paths.display):
+        return
+    environment = paths.env.copy()
+    environment['HYPR_CONFIG_ROOT'] = str(paths.root)
+    environment['SONNET_DESKTOP_ROOT'] = str(CHECKOUT)
+    try:
+        run(['hyprctl', 'reload', 'config-only'], env=environment)
+        run([str(INTEGRATION / 'desktop'), 'session', 'start'], env=environment)
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise DesktopError(f'Could not activate Sonnet in the current Hyprland session: {error}') from error
+
+
 def install(paths, journal):
     if journal.exists():
         raise DesktopError('Sonnet is already installed or setup was interrupted. Run setup undo before reinstalling.')
@@ -180,8 +202,14 @@ def install(paths, journal):
             name: snapshot(Path(name)) for name in manifest['app_previous']
         }
         atomic_write(journal, json.dumps(manifest).encode())
-    except (OSError, DesktopError, ImportError, ValueError, KeyError):
-        undo(paths, journal)
+        activate_live(paths)
+    except (OSError, DesktopError, ImportError, ValueError, KeyError) as error:
+        try:
+            undo(paths, journal, reload_live=False)
+            if paths.signature and paths.display:
+                run(['hyprctl', 'reload', 'config-only'], env=paths.env)
+        except (OSError, subprocess.CalledProcessError, DesktopError) as rollback_error:
+            raise DesktopError(f'Setup failed and rollback could not be reloaded: {rollback_error}') from error
         raise
     if 'cli_link' in manifest:
         print('Linked the Sonnet CLI at', link)
@@ -191,10 +219,12 @@ def install(paths, journal):
         print('Kept the existing CLI entry at', link)
     if failures:
         print('Some app palettes could not be installed:', ', '.join(failures), file=sys.stderr)
-    print('Sonnet is configured for the next Hyprland login. Backup:', journal)
+    print(('Sonnet is active in the current Hyprland session. Restarting Hyprland is not required.'
+           if paths.signature and paths.display else
+           'Sonnet is configured for the next Hyprland login.') + f' Backup: {journal}')
 
 
-def undo(paths, journal):
+def undo(paths, journal, *, reload_live=True):
     if not journal.is_file():
         raise DesktopError('No Sonnet install to undo for this Hyprland configuration.')
     manifest = json.loads(journal.read_bytes())
@@ -222,7 +252,11 @@ def undo(paths, journal):
     if link.is_symlink() and str(link.readlink()) == manifest.get('cli_link'):
         link.unlink()
     journal.unlink()
-    print('Restored the previous Hyprland configuration for the next login.')
+    if reload_live and paths.signature and paths.display:
+        run(['hyprctl', 'reload', 'config-only'], env=paths.env)
+        print('Restored the previous Hyprland configuration in the current session.')
+    else:
+        print('Restored the previous Hyprland configuration for the next login.')
 
 
 def main():

@@ -589,7 +589,7 @@ dependencies = [
 
 [[package]]
 name = "sonnet-cli"
-version = "0.1.0-preview.1"
+version = "0.1.0-preview.2"
 dependencies = [
  "serde_json",
  "sonnet-proto",
@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "sonnet-proto"
-version = "0.1.0-preview.1"
+version = "0.1.0-preview.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -607,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "sonnetd"
-version = "0.1.0-preview.1"
+version = "0.1.0-preview.2"
 dependencies = [
  "libc",
  "mlua",
