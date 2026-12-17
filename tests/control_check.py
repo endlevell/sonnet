@@ -268,6 +268,11 @@ def main():
                 wait_for(battery_entering, "battery pane crossfade")
                 wait_for(lambda: json.loads(probe("batteryPane"))["opacity"] == 1, "battery pane settled")
                 assert not json.loads(probe("batteryPane"))["performance"]
+                wait_for(lambda: not json.loads(probe("state"))["moving"], "battery island settles")
+                assert json.loads(probe("batteryPane"))["menuFits"]
+                probe("captureBattery", "battery")
+                if args.measure:
+                    print("Battery & Power open:", json.dumps(measure({"daemon": daemon, "qs": qml})))
                 providers.write_text(json.dumps(dict(json.loads(providers.read_text()), refuse_profile=True)))
                 probe("selectPowerSaver")
                 wait_for(lambda: call("ipc", "control", "get")["error"] == "Power profile could not be changed",
@@ -276,11 +281,10 @@ def main():
                 providers.write_text(json.dumps(dict(json.loads(providers.read_text()), refuse_profile=False)))
                 probe("selectPowerSaver")
                 wait_for(lambda: json.loads(probe("batteryPane"))["saver"], "confirmed power profile selection")
-                if args.measure:
-                    print("Battery & Power open:", json.dumps(measure({"daemon": daemon, "qs": qml})))
                 providers.write_text(json.dumps(dict(json.loads(providers.read_text()), profiles_unavailable=True)))
                 update("refresh", power_profiles=[], power_profile=None, error=None)
                 assert not json.loads(probe("batteryPane"))["saver"]
+                probe("captureBattery", "battery-unavailable")
                 probe("closeBattery")
                 wait_for(lambda: not json.loads(probe("batteryPane"))["loaded"], "battery pane released after exit")
                 probe("openMixer")

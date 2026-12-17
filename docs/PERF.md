@@ -1401,3 +1401,11 @@ and CPU:
 The collapsed sample recorded zero context switches for both processes.
 The profile test used a fixture provider. Battery data uses the existing
 kernel event monitor and adds no periodic sampling.
+
+After the compact panel redesign, the same reduced overhead check measured
+7,428 KiB RSS for the release daemon and 171,280 KiB for QuickShell with the
+panel open. Collapsed RSS was 7,528 KiB and 172,980 KiB respectively. Both
+processes measured 0.0% CPU in both 10-second samples. The collapsed sample
+recorded zero context switches. The fixture checked that the Power menu row
+fits at the default size and captured the states with and without a profile
+provider.

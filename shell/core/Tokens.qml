@@ -250,8 +250,15 @@ QtObject {
         + controlLevelHeight * 2 + controlGap * 4
     readonly property int controlPageHeight: controlFixedHeight + controlNotificationTop + controlNotificationRow * 2
         + grid * 3 + controlGap + controlStatusSpace
-    readonly property int batteryPowerHero: Math.max(grid * 13, fontBody * 3 + grid * 4)
-    readonly property int batteryPowerRow: Math.max(grid * 9, fontBody * 2 + grid * 3)
+    readonly property int batteryPowerGap: spacing * 3
+    readonly property int batteryPowerInset: spacing * 3
+    readonly property int batteryPowerRow: Math.max(grid * 9, fontBody + grid * 5)
+    readonly property int batteryPowerChargeFont: Math.max(grid * 11, fontBody * 2)
+    readonly property int batteryPowerBadge: grid * 12
+    readonly property int batteryPowerIcon: grid * 7
+    readonly property int batteryPowerMeter: grid * 1.5
+    readonly property int batteryPowerDivider: grid * 3
+    readonly property int batteryPowerPageHeight: grid * 85 + Math.max(0, fontBody - grid * 3) * 3
     readonly property int powerWidth: grid * 80
     readonly property int powerInset: spacing * 3
     readonly property int powerGap: spacing * 2

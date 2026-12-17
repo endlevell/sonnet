@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls.Basic as C
+import QtQuick.Layouts
 import QtQuick.Templates as T
 import "../core"
 
@@ -15,27 +17,33 @@ FocusScope {
     required property bool charging
     required property bool batteryPluggedIn
     required property bool reducedMotion
+
     signal settingRequested(string key, var value)
     signal backRequested()
     signal powerMenuRequested()
 
+    readonly property var profiles: snapshot.power_profiles ?? []
+    readonly property int selectedProfile: profiles.indexOf(snapshot.power_profile)
+    readonly property bool busy: snapshot.busy === true
+    readonly property int feedbackDuration: Math.round(Motion.controlFeedbackDuration / Motion.timeScale)
+
     function profileLabel(value: string): string {
         if (value === "power-saver") return "Power saver";
         if (value === "balanced") return "Balanced";
-        if (value === "performance") return "Performance";
-        return value.replace("-", " ");
+        return "Performance";
     }
 
     function focusBack(): void {
-        back.forceActiveFocus(Qt.TabFocusReason);
+        back.forceActiveFocus(Qt.OtherFocusReason);
     }
 
     function keepVisible(item: Item): void {
         const top = item.mapToItem(content, 0, 0).y;
+        const bottom = top + item.height;
         if (top < scroll.contentY)
             scroll.contentY = top;
-        else if (top + item.height > scroll.contentY + scroll.height)
-            scroll.contentY = Math.min(top + item.height - scroll.height, scroll.contentHeight - scroll.height);
+        else if (bottom > scroll.contentY + scroll.height)
+            scroll.contentY = bottom - scroll.height;
     }
 
     Flickable {
@@ -46,236 +54,360 @@ FocusScope {
         contentWidth: width
         contentHeight: content.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
 
-        Column {
+        ColumnLayout {
             id: content
             width: scroll.width
-            spacing: Tokens.controlGap
+            spacing: Tokens.batteryPowerGap
 
-            Row {
-                width: parent.width
-                height: Math.max(Tokens.controlBadge, title.implicitHeight)
-                spacing: Tokens.controlGap
-                T.AbstractButton {
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: Tokens.batteryPowerRow
+
+                PaneButton {
                     id: back
+                    anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    hoverEnabled: true
-                    width: Tokens.controlBadge
-                    height: width
+                    width: height
+                    height: parent.height
                     text: "Back"
-                    Accessible.name: "Back to control center"
-                    focusPolicy: Qt.StrongFocus
-                    onActiveFocusChanged: { if (activeFocus) root.keepVisible(back); }
+                    Accessible.name: "Back to Control Center"
                     onClicked: root.backRequested()
-                    background: Rectangle {
-                        radius: width / 2
-                        color: back.visualFocus || back.pressed ? Theme.surfaceHighest
-                            : back.hovered ? Theme.surfaceRaised : Theme.surface
-                    }
-                    contentItem: Text {
+                    contentItem: Label {
                         text: "‹"
-                        color: Theme.fg
-                        font.family: Tokens.fontDisplay
                         font.pixelSize: Tokens.mediaTitle
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
-                Column {
-                    id: title
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Tokens.grid / 2
-                    Text {
-                        text: "Battery & power"
-                        color: Theme.fg
-                        font.family: Tokens.fontDisplay
-                        font.pixelSize: Tokens.controlLabelFont
-                        font.weight: Font.DemiBold
-                    }
-                    Text {
-                        text: root.batteryDetail
-                        color: Theme.fgDim
-                        font.family: Tokens.fontFamily
-                        font.pixelSize: Tokens.fontCaption
-                    }
+
+                Label {
+                    anchors.centerIn: parent
+                    width: Math.max(0, parent.width - (back.width + Tokens.controlGap) * 2)
+                    text: "Battery & Power"
+                    font.pixelSize: Tokens.controlTimeFont
+                    font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
                 }
             }
 
             Rectangle {
                 objectName: "batteryPowerReading"
-                width: parent.width
-                height: Tokens.batteryPowerHero
+                Layout.fillWidth: true
+                implicitHeight: batteryContent.implicitHeight + Tokens.batteryPowerInset * 2
                 radius: Tokens.radiusMedium
                 color: Theme.surface
-                Row {
+                border.width: Tokens.hairline
+                border.color: Theme.border
+
+                ColumnLayout {
+                    id: batteryContent
                     anchors.fill: parent
-                    anchors.margins: Tokens.controlGap
+                    anchors.margins: Tokens.batteryPowerInset
                     spacing: Tokens.controlGap
-                    BatteryIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Tokens.grid * 9
-                        height: Tokens.grid * 4.5
-                        available: root.batteryAvailable
-                        percent: root.batteryPercent
-                        charging: root.charging
-                        pluggedIn: root.batteryPluggedIn
-                    }
-                    Column {
-                        width: parent.width - Tokens.grid * 9 - Tokens.controlGap
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Tokens.grid / 2
-                        Text {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: root.batteryAvailable ? root.batteryText : "No battery detected"
-                            color: Theme.fg
-                            font.family: Tokens.fontDisplay
-                            font.pixelSize: Tokens.mediaTitle
-                            font.weight: Font.DemiBold
-                        }
-                        Text {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: root.batteryEstimate.length > 0
-                                ? (root.charging ? root.batteryEstimate + " until full" : root.batteryEstimate + " remaining")
-                                : root.batteryDetail
-                            color: Theme.fgDim
-                            font.family: Tokens.fontFamily
-                            font.pixelSize: Tokens.fontBody
-                        }
-                    }
-                }
-            }
 
-            Row {
-                width: parent.width
-                spacing: Tokens.controlGap
-                InfoCard { label: "Health"; value: root.batteryHealth >= 0 ? root.batteryHealth + "%" : "Unavailable" }
-                InfoCard { label: "Cycles"; value: root.batteryCycles >= 0 ? String(root.batteryCycles) : "Unavailable" }
-            }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.controlGap
 
-            Text {
-                text: "Power profile"
-                color: Theme.fg
-                font.family: Tokens.fontFamily
-                font.pixelSize: Tokens.controlLabelFont
-                font.weight: Font.DemiBold
-            }
-            Row {
-                width: parent.width
-                spacing: Tokens.grid
-                Repeater {
-                    id: profileList
-                    model: root.snapshot.power_profiles ?? []
-                    delegate: T.AbstractButton {
-                        id: profileButton
-                        objectName: "batteryProfile-" + modelData
-                        hoverEnabled: true
-                        focusPolicy: Qt.StrongFocus
-                        Accessible.checkable: true
-                        Accessible.checked: root.snapshot.power_profile === modelData
-                        required property string modelData
-                        width: (parent.width - Tokens.grid * (profileList.count - 1)) / profileList.count
-                        height: Tokens.batteryPowerRow
-                        text: modelData
-                        Accessible.name: root.profileLabel(modelData)
-                        enabled: root.snapshot.busy !== true
-                        onActiveFocusChanged: { if (activeFocus) root.keepVisible(profileButton); }
-                        onClicked: root.settingRequested("power_profile", modelData)
-                        background: Rectangle {
-                            radius: Tokens.radiusMedium
-                            color: root.snapshot.power_profile === modelData ? Theme.accent
-                                : profileButton.hovered || profileButton.visualFocus ? Theme.surfaceHighest : Theme.surface
-                            Behavior on color {
-                                enabled: !root.reducedMotion
-                                ColorAnimation { duration: Motion.controlFeedbackDuration }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: root.batteryAvailable ? root.batteryText : "No battery detected"
+                                font.family: Tokens.fontDisplay
+                                font.features: { "tnum": 1 }
+                                font.pixelSize: root.batteryAvailable ? Tokens.batteryPowerChargeFont : Tokens.mediaTitle
+                                font.weight: Font.Bold
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                visible: root.batteryAvailable
+                                color: Theme.fgDim
+                                text: root.batteryEstimate.length ? root.batteryEstimate
+                                    + (root.charging ? " until full" : " remaining") : root.batteryDetail
                             }
                         }
-                        contentItem: Text {
-                            text: root.profileLabel(modelData)
-                            color: root.snapshot.power_profile === modelData ? Theme.bg : Theme.fg
-                            font.family: Tokens.fontFamily
-                            font.pixelSize: Tokens.fontCaption
-                            font.weight: Font.DemiBold
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
+
+                        Rectangle {
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.preferredWidth: Tokens.batteryPowerBadge
+                            Layout.preferredHeight: width
+                            radius: width / 2
+                            color: Theme.surfaceHighest
+
+                            BatteryIcon {
+                                anchors.centerIn: parent
+                                width: Tokens.batteryPowerIcon
+                                height: Tokens.batteryHeight
+                                available: root.batteryAvailable
+                                percent: root.batteryPercent
+                                charging: root.charging
+                                pluggedIn: root.batteryPluggedIn
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: root.batteryAvailable
+                        implicitHeight: Tokens.batteryPowerMeter
+                        radius: height / 2
+                        color: Theme.surfaceHighest
+
+                        Rectangle {
+                            width: parent.width * root.batteryPercent / 100
+                            height: parent.height
+                            radius: Math.min(width, height) / 2
+                            color: Theme.accent
+
+                            Behavior on width {
+                                enabled: !root.reducedMotion
+                                NumberAnimation {
+                                    duration: Math.round(Motion.incomingDuration / Motion.timeScale)
+                                    easing.type: Motion.incomingEasing
+                                }
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.batteryAvailable
+                        spacing: Tokens.controlGap
+
+                        Metric {
+                            label: "Health"
+                            value: root.batteryHealth >= 0 ? root.batteryHealth + "%" : "—"
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: Tokens.hairline
+                            Layout.preferredHeight: Tokens.batteryPowerDivider
+                            color: Theme.border
+                        }
+
+                        Metric {
+                            label: "Cycles"
+                            value: root.batteryCycles >= 0 ? String(root.batteryCycles) : "—"
                         }
                     }
                 }
             }
-            Text {
-                visible: (root.snapshot.power_profiles ?? []).length === 0
-                text: root.snapshot.busy ? "Reading power profiles…" : "Power profiles unavailable"
-                color: Theme.fgDim
-                font.family: Tokens.fontFamily
-                font.pixelSize: Tokens.fontCaption
-            }
 
-            Text {
-                width: parent.width
-                visible: root.snapshot.error?.length > 0
-                text: root.snapshot.error ?? ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: Theme.fg
-                font.family: Tokens.fontFamily
-                font.pixelSize: Tokens.fontBody
-                onTextChanged: { if (text) Accessible.announce(text, Accessible.Polite); }
-            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.controlGap
 
-            T.AbstractButton {
-                id: powerButton
-                focusPolicy: Qt.StrongFocus
-                hoverEnabled: true
-                width: parent.width
-                height: Tokens.batteryPowerRow
-                text: "Open power menu"
-                Accessible.name: text
-                onActiveFocusChanged: { if (activeFocus) root.keepVisible(powerButton); }
-                onClicked: root.powerMenuRequested()
-                background: Rectangle {
-                    radius: Tokens.radiusMedium
-                    color: powerButton.hovered || powerButton.visualFocus ? Theme.surfaceHighest : Theme.surface
-                }
-                contentItem: Text {
-                    text: powerButton.text
-                    color: Theme.fg
-                    font.family: Tokens.fontFamily
-                    font.pixelSize: Tokens.fontBody
+                Label {
+                    Layout.fillWidth: true
+                    text: "Power mode"
+                    font.pixelSize: Tokens.controlLabelFont
                     font.weight: Font.DemiBold
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                }
+
+                Rectangle {
+                    id: profileTrack
+                    Layout.fillWidth: true
+                    visible: profileList.count > 0
+                    implicitHeight: Tokens.batteryPowerRow + Tokens.grid
+                    radius: Tokens.radiusMedium
+                    color: Theme.surface
+                    readonly property real inset: Tokens.grid / 2
+                    readonly property real segmentWidth: (width - 2 * inset) / Math.max(1, profileList.count)
+
+                    Rectangle {
+                        x: profileTrack.inset + Math.max(0, root.selectedProfile) * profileTrack.segmentWidth
+                        y: profileTrack.inset
+                        width: profileTrack.segmentWidth
+                        height: parent.height - 2 * y
+                        opacity: root.selectedProfile >= 0 ? 1 : 0
+                        radius: Tokens.radiusMedium
+                        color: Theme.accent
+
+                        Behavior on x {
+                            enabled: !root.reducedMotion
+                            NumberAnimation {
+                                duration: Math.round(Motion.incomingDuration / Motion.timeScale)
+                                easing.type: Motion.incomingEasing
+                            }
+                        }
+                        Behavior on opacity {
+                            NumberAnimation { duration: root.feedbackDuration }
+                        }
+                    }
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: profileTrack.inset
+
+                        Repeater {
+                            id: profileList
+                            model: root.profiles
+
+                            delegate: PaneButton {
+                                id: profileButton
+                                required property int index
+                                required property string modelData
+                                objectName: "batteryProfile-" + modelData
+                                width: profileTrack.segmentWidth
+                                height: parent.height
+                                text: root.profileLabel(modelData)
+                                enabled: !root.busy
+                                flat: true
+                                Accessible.checkable: true
+                                Accessible.checked: index === root.selectedProfile
+                                onClicked: {
+                                    if (!Accessible.checked) root.settingRequested("power_profile", modelData);
+                                }
+
+                                contentItem: Label {
+                                    text: profileButton.text
+                                    color: profileButton.Accessible.checked ? Theme.widgetInk(Theme.accent) : Theme.fg
+                                    font.weight: Font.DemiBold
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: !profileTrack.visible
+                    implicitHeight: notice.implicitHeight + Tokens.batteryPowerInset * 2
+                    radius: Tokens.radiusMedium
+                    color: Theme.surface
+
+                    Label {
+                        id: notice
+                        x: Tokens.batteryPowerInset
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 2 * x
+                        text: root.busy ? "Reading power modes…" : "No system power profile service is available."
+                        color: Theme.fgDim
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideNone
+                    }
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: root.snapshot.error ?? ""
+                    color: Theme.fgDim
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                    onTextChanged: { if (text) Accessible.announce(text, Accessible.Polite); }
+                }
+            }
+
+            PaneButton {
+                objectName: "batteryPowerMenuButton"
+                Layout.fillWidth: true
+                implicitHeight: Tokens.batteryPowerRow
+                text: "Power menu"
+                onClicked: root.powerMenuRequested()
+
+                contentItem: RowLayout {
+                    spacing: Tokens.controlGap
+
+                    AssetIcon {
+                        Layout.alignment: Qt.AlignVCenter
+                        asset: "powermenu/shutdown.svg"
+                        tint: Theme.accent
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: "Power menu"
+                        font.weight: Font.DemiBold
+                    }
+                    Label {
+                        text: "›"
+                        color: Theme.fgDim
+                        font.pixelSize: Tokens.mediaTitle
+                    }
                 }
             }
         }
     }
 
-    component InfoCard: Rectangle {
-        id: card
+    component Label: Text {
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        color: Theme.fg
+        font.family: Tokens.fontFamily
+        font.pixelSize: Tokens.fontBody
+    }
+
+    component Metric: RowLayout {
+        id: metric
         required property string label
         required property string value
-        width: (parent.width - Tokens.controlGap) / 2
-        height: Tokens.batteryPowerRow
-        radius: Tokens.radiusMedium
-        color: Theme.surface
-        Column {
-            anchors.centerIn: parent
-            spacing: Tokens.grid / 2
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: card.value
-                color: Theme.fg
-                font.family: Tokens.fontDisplay
-                font.pixelSize: Tokens.mediaTitle
-                font.weight: Font.DemiBold
+        Layout.fillWidth: true
+        Layout.preferredWidth: 0
+        spacing: Tokens.grid
+
+        Label {
+            Layout.fillWidth: true
+            text: metric.label
+            color: Theme.fgDim
+        }
+
+        Label {
+            text: metric.value
+            font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+        }
+    }
+
+    component PaneButton: T.AbstractButton {
+        id: button
+        property bool flat: false
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        leftPadding: flat ? Tokens.grid : Tokens.controlGap
+        rightPadding: leftPadding
+        Accessible.name: text
+        onActiveFocusChanged: { if (activeFocus) root.keepVisible(button); }
+        Keys.onReturnPressed: event => {
+            if (!event.isAutoRepeat) button.click();
+            event.accepted = true;
+        }
+        Keys.onEnterPressed: event => {
+            if (!event.isAutoRepeat) button.click();
+            event.accepted = true;
+        }
+
+        background: Rectangle {
+            radius: Tokens.radiusMedium
+            color: button.flat && button.Accessible.checked ? "transparent"
+                : button.down ? Theme.surfaceHighest
+                : button.hovered ? Theme.surfaceRaised
+                : button.flat ? "transparent" : Theme.surface
+            border.width: button.visualFocus ? Tokens.hairline : 0
+            border.color: button.Accessible.checked ? Theme.widgetInk(Theme.accent) : Theme.accent
+
+            Behavior on color {
+                enabled: !root.reducedMotion
+                ColorAnimation { duration: root.feedbackDuration }
             }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: card.label
-                color: Theme.fgDim
-                font.family: Tokens.fontFamily
-                font.pixelSize: Tokens.fontCaption
+        }
+
+        transform: Scale {
+            origin.x: button.width / 2
+            origin.y: button.height / 2
+            xScale: button.down && !root.reducedMotion ? Motion.controlPressScale : 1
+            yScale: xScale
+            Behavior on xScale {
+                enabled: !root.reducedMotion
+                NumberAnimation { duration: root.feedbackDuration; easing.type: Motion.incomingEasing }
             }
         }
     }

@@ -109,7 +109,9 @@ T.Control {
     readonly property bool controlLoaded: controlContent.loaded
     readonly property bool powerLoaded: powerContent.loaded
     readonly property real powerTargetHeight: Tokens.powerBaseHeight + (powerSnapshot.error ? Tokens.powerStatusHeight : 0)
-    readonly property real controlTargetHeight: Tokens.islandPageFooter + (islandPage === 2 ? mediaContent.height : Tokens.controlPageHeight)
+    readonly property real controlTargetHeight: Tokens.islandPageFooter + (islandPage === 2 ? mediaContent.height
+        : islandPage === defaultIslandPage ? (controlContent.loadedItem?.preferredPageHeight ?? Tokens.controlPageHeight)
+        : Tokens.controlPageHeight)
     readonly property real wallpaperTargetHeight: (wallpaperSnapshot.total ? Tokens.wallpaperBaseHeight : Tokens.wallpaperEmptyHeight)
         + (wallpaperSnapshot.error ? Tokens.wallpaperStatusHeight : 0)
     readonly property real launcherTargetHeight: Tokens.launcherSearchHeight + Tokens.launcherRowInset * 2

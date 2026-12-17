@@ -25,6 +25,8 @@ FocusScope {
     property bool mixerOpen: false
     readonly property bool detailOpen: radioOpen || mixerOpen || batteryOpen
     property bool batteryOpen: false
+    readonly property int preferredPageHeight: batteryOpen ? Math.min(Tokens.controlPageHeight, Tokens.batteryPowerPageHeight)
+        : Tokens.controlPageHeight
     property real batteryProgress: batteryOpen ? 1 : 0
     property real mixerProgress: mixerOpen ? 1 : 0
     property real radioVisibility: radioOpen ? 0 : 1
@@ -446,7 +448,8 @@ FocusScope {
     Loader {
         id: batteryPane
         objectName: "controlBatteryPowerTransition"
-        anchors.fill: parent
+        width: parent.width
+        height: Math.min(Tokens.controlPageHeight, Tokens.batteryPowerPageHeight)
         active: root.batteryOpen || root.batteryProgress > 0
         enabled: root.batteryOpen
         opacity: root.batteryProgress

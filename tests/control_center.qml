@@ -39,6 +39,10 @@ ShellRoot {
                 notificationSnapshot: Daemon.notification
                 timeText: "10:42"
                 batteryText: "80%"
+                batteryDetail: "On battery"
+                batteryHealth: 89
+                batteryCycles: 215
+                batteryEstimate: "4h 20m"
                 batteryAvailable: true
                 batteryPercent: 80
                 onControlSettingRequested: (key, value) => Daemon.call("control", "set", [key, value])
@@ -53,12 +57,20 @@ ShellRoot {
             find(island, kind === "wifi" ? "controlNetworkTile" : "controlBluetoothTile").advancedRequested();
         }
         function closeRadio(): void { find(island, "controlCenter").closeRadio(); }
+        function captureBattery(name: string): void {
+            stage.grabToImage(result => result.saveToFile(Quickshell.env("SONNET_CAPTURE_FILE") + "." + name + ".png"));
+        }
         function openBattery(): void { find(island, "controlBatteryButton").click(); }
         function closeBattery(): void { island.dismiss(); }
         function selectPowerSaver(): void { find(island, "batteryProfile-power-saver").click(); }
         function batteryPane(): string {
             const detail = find(island, "controlBatteryPowerTransition");
+            const menu = find(detail, "batteryPowerMenuButton");
+            const viewport = menu?.parent.parent.parent;
+            const menuFits = menu && viewport
+                && menu.mapToItem(viewport, 0, menu.height).y <= viewport.height;
             return JSON.stringify({ loaded: detail.active, opacity: detail.opacity,
+                menuFits: menuFits ?? false,
                 base: find(island, "controlMainPage").opacity,
                 reading: find(detail, "batteryPowerReading") !== null,
                 saver: find(detail, "batteryProfile-power-saver")?.Accessible.checked ?? false,
