@@ -47,12 +47,12 @@ Run this from a terminal inside Hyprland or from a TTY:
 curl -fsSL https://raw.githubusercontent.com/endlevell/sonnet/refs/heads/main/install.sh | bash
 ```
 
-The installer defaults to the `v0.1.0-preview.2` source tag and prints the
+The installer defaults to the `v0.1.0-preview.3` source tag and prints the
 selected commit. The release includes a source archive and SHA-256 checksum.
 System Health shows the version reported by the installed CLI.
 
 For an offline source checkout, download the source archive and `SHA256SUMS`
-from the [preview release](https://github.com/endlevell/sonnet/releases/tag/v0.1.0-preview.2)
+from the [preview release](https://github.com/endlevell/sonnet/releases/tag/v0.1.0-preview.3)
 into the same directory. Run `sha256sum -c SHA256SUMS` before extracting it.
 Dependency installation and the first Cargo build may still require network access.
 

@@ -269,7 +269,7 @@ install_dependencies() (
 install_sonnet() (
     set -euo pipefail
 
-    local ref=v0.1.0-preview.2
+    local ref=v0.1.0-preview.3
     case "$#:${1:-}" in
         0:) ;;
         1:--dev) ref=main ;;
@@ -302,10 +302,15 @@ install_sonnet() (
     local reuse_checkout=false
     if [[ $choice == 1 && ( -e $checkout || -L $checkout ) ]]; then
         if [[ -f $checkout/Cargo.toml && -x $checkout/integrations/hyprland/desktop ]] &&
+           grep -q 'version = "0.1.0-preview.3"' "$checkout/Cargo.toml" &&
            confirm "Reuse the existing Sonnet checkout at $checkout and continue setup?"; then
             reuse_checkout=true
+        elif confirm "Move the existing Sonnet checkout aside and download the fixed release?"; then
+            local old_checkout="${checkout}.before-sonnet-$(date +%Y%m%d%H%M%S)"
+            mv -- "$checkout" "$old_checkout"
+            printf 'Preserved the previous checkout at %s.\n' "$old_checkout" >&3
         else
-            printf 'Sonnet checkout already exists at %s. Move it aside or continue from that checkout manually.\n' "$checkout" >&2
+            printf 'Sonnet checkout already exists at %s.\n' "$checkout" >&2
             exit 1
         fi
     fi
