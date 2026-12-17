@@ -6,7 +6,7 @@ use crate::{
         Backlight,
         desktop_controls::POWER_PROFILES,
         mixer,
-        radio::{RadioAction, RadioKind},
+        radio::{RadioAction, RadioKind, valid_radio_id},
     },
 };
 use serde_json::Value;
@@ -59,6 +59,9 @@ impl Handler for ControlHandler {
                     .radio(RadioAction::Open(RadioKind::Bluetooth))?,
                 [action] if action == "close" => self.service.close_radio(),
                 [action] if action == "scan" => self.service.radio(RadioAction::Scan)?,
+                [action, id] if action == "forget" => {
+                    self.service.radio(RadioAction::Forget(radio_id(id)?))?
+                }
                 [action, id] if action == "disconnect" => {
                     self.service.radio(RadioAction::Disconnect(radio_id(id)?))?
                 }
@@ -164,7 +167,7 @@ impl Handler for ControlHandler {
 fn radio_id(value: &Value) -> Result<String> {
     value
         .as_str()
-        .filter(|id| id.len() == 17)
+        .filter(|id| valid_radio_id(id))
         .map(String::from)
         .ok_or_else(|| Error::InvalidArgs("Expected a connection identifier".into()))
 }

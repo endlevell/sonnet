@@ -99,12 +99,22 @@ including adjustments made by external tools.
 The network tile shows Ethernet with the wired icon when the preferred route uses Ethernet.
 It shows Wi-Fi with its usual toggle when wireless is in use. Wired connections are displayed
 as status, so pressing the tile cannot disconnect the cable or change the Wi-Fi radio.
-Right-click the network or Bluetooth tile to open its connection list. With the
-tile focused, the Menu key or Shift+F10 does the same. Select a Wi-Fi network to
-connect, then enter its password if NetworkManager needs one. Select a Bluetooth
-device to connect, pair a device in pairing mode, or disconnect an active device.
-Use **Find devices** to discover nearby Bluetooth devices. Devices that require
-PIN entry or numeric confirmation may need a desktop Bluetooth pairing agent.
+Right-click the network or Bluetooth tile to open its connection panel. With
+the tile focused, press **Menu** or **Shift+F10**. Wi-Fi lists profiles saved
+in NetworkManager above nearby networks. Select **Connect** to reuse a saved
+profile, or pick a nearby network and enter a password if needed. **Scan**
+refreshes the nearby list.
+
+Bluetooth shows paired devices even when they are out of range. Use **Connect**
+to reconnect, **Pair** for a nearby device, or **Disconnect** to end the current
+connection. **Find devices** starts discovery. Devices that require PIN entry
+or numeric confirmation may need a desktop Bluetooth pairing agent.
+
+**Forget** asks for confirmation before removing a Wi-Fi profile or Bluetooth
+pairing from the system. Disconnecting keeps the saved profile or pairing.
+NetworkManager and BlueZ store saved connections. Sonnet keeps only the panel
+snapshot while the panel is open.
+
 The supplied battery SVGs cover empty through full, plugged in, and unavailable states.
 The bolt remains visible when an online adapter powers the laptop and charging is paused.
 

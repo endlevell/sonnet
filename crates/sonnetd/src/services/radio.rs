@@ -33,6 +33,7 @@ pub(crate) enum RadioAction {
         password: Option<String>,
     },
     Disconnect(String),
+    Forget(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -40,6 +41,8 @@ pub(crate) struct RadioSnapshot {
     pub kind: RadioKind,
     pub items: Vec<RadioEntry>,
     pub password_for: Option<String>,
+    #[serde(skip)]
+    enabled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -49,6 +52,7 @@ pub(crate) struct RadioEntry {
     connected: bool,
     secured: bool,
     paired: bool,
+    saved: bool,
     strength: Option<u8>,
     #[serde(skip)]
     interface: String,
@@ -57,66 +61,42 @@ pub(crate) struct RadioEntry {
 impl RadioSnapshot {
     pub(crate) fn accepts(&self, action: &RadioAction) -> bool {
         match action {
-            RadioAction::Open(_) | RadioAction::Scan => true,
+            RadioAction::Open(_) => true,
+            RadioAction::Scan => self.enabled,
             RadioAction::Connect { id, password } => self.items.iter().any(|entry| {
-                entry.id == *id
+                self.enabled
+                    && entry.id == *id
                     && !entry.connected
                     && (password.is_none()
-                        || (self.kind == RadioKind::Wifi
+                        || (!entry.saved
+                            && self.kind == RadioKind::Wifi
                             && self.password_for.as_deref() == Some(id)))
             }),
             RadioAction::Disconnect(id) => self
                 .items
                 .iter()
                 .any(|entry| entry.id == *id && entry.connected),
+            RadioAction::Forget(id) => self
+                .items
+                .iter()
+                .any(|entry| entry.id == *id && (entry.saved || entry.paired)),
         }
     }
 
     pub(crate) async fn read(
         kind: RadioKind,
-        enabled: bool,
+        enabled: Option<bool>,
         scan: bool,
     ) -> (Self, Option<&'static str>) {
-        let mut error = None;
-        let mut items = match (kind, enabled) {
-            (_, false) => Vec::new(),
-            (RadioKind::Wifi, true) => {
-                let mut args = WIFI_FIELDS.to_vec();
-                args.extend(["--rescan", if scan { "yes" } else { "no" }]);
-                match command("nmcli", &args, 12, None).await {
-                    Some(out) => wifi_entries(&out),
-                    None => {
-                        error = Some("Wi-Fi networks could not be read");
-                        Vec::new()
-                    }
-                }
-            }
-            (RadioKind::Bluetooth, true) => {
-                if scan {
-                    // BlueZ releases discovery when this bounded client disconnects.
-                    let _ =
-                        command("bluetoothctl", &["--timeout", "6", "scan", "on"], 8, None).await;
-                }
-                let (all, paired, connected) = tokio::join!(
-                    run("bluetoothctl", &["devices"]),
-                    run("bluetoothctl", &["devices", "Paired"]),
-                    run("bluetoothctl", &["devices", "Connected"])
-                );
-                match (all, paired, connected) {
-                    (Some(all), Some(paired), Some(connected)) => {
-                        bluetooth_entries(&all, &paired, &connected)
-                    }
-                    _ => {
-                        error = Some("Bluetooth devices could not be read");
-                        Vec::new()
-                    }
-                }
-            }
+        let (mut items, error) = match (kind, enabled) {
+            (_, None) => (Vec::new(), None),
+            (RadioKind::Wifi, Some(enabled)) => wifi_list(enabled, scan).await,
+            (RadioKind::Bluetooth, Some(enabled)) => bluetooth_list(enabled, scan).await,
         };
         items.sort_by_key(|item| {
             (
                 !item.connected,
-                !item.paired,
+                !(item.paired || item.saved),
                 std::cmp::Reverse(item.strength),
             )
         });
@@ -126,6 +106,7 @@ impl RadioSnapshot {
                 kind,
                 items,
                 password_for: None,
+                enabled: enabled == Some(true),
             },
             error,
         )
@@ -144,6 +125,20 @@ impl RadioSnapshot {
                     );
                 };
                 if self.kind == RadioKind::Wifi {
+                    if item.saved {
+                        let success = command(
+                            "nmcli",
+                            &["--wait", "20", "connection", "up", "uuid", &id],
+                            22,
+                            None,
+                        )
+                        .await
+                        .is_some();
+                        return (
+                            None,
+                            (!success).then_some("Couldn’t connect using this saved Wi-Fi profile"),
+                        );
+                    }
                     let mut args = vec!["--wait", "20"];
                     if password.is_some() {
                         args.push("--ask");
@@ -228,9 +223,104 @@ impl RadioSnapshot {
                     (!success).then_some("The connection could not be disconnected"),
                 )
             }
+            RadioAction::Forget(id) => {
+                let success = match self.kind {
+                    RadioKind::Wifi => command(
+                        "nmcli",
+                        &["--wait", "8", "connection", "delete", "uuid", &id],
+                        10,
+                        None,
+                    )
+                    .await
+                    .is_some(),
+                    RadioKind::Bluetooth => {
+                        command("bluetoothctl", &["--timeout", "8", "remove", &id], 10, None)
+                            .await
+                            .is_some_and(|out| out.contains("has been removed"))
+                    }
+                };
+                (
+                    None,
+                    (!success).then_some("Couldn’t forget this connection"),
+                )
+            }
             RadioAction::Open(_) | RadioAction::Scan => (None, None),
         }
     }
+}
+
+async fn wifi_list(enabled: bool, scan: bool) -> (Vec<RadioEntry>, Option<&'static str>) {
+    let saved = command(
+        "nmcli",
+        &[
+            "-t",
+            "-e",
+            "yes",
+            "-f",
+            "NAME,UUID,TYPE,DEVICE",
+            "connection",
+            "show",
+        ],
+        4,
+        None,
+    );
+    let nearby = async {
+        if !enabled {
+            return Some(String::new());
+        }
+        let mut args = WIFI_FIELDS.to_vec();
+        args.extend(["--rescan", if scan { "yes" } else { "no" }]);
+        command("nmcli", &args, 12, None).await
+    };
+    let (saved, nearby) = tokio::join!(saved, nearby);
+    let error = if saved.is_none() {
+        Some("Saved Wi-Fi profiles could not be read")
+    } else if nearby.is_none() {
+        Some("Nearby Wi-Fi networks could not be read")
+    } else {
+        None
+    };
+    let mut entries = saved_wifi_entries(saved.as_deref().unwrap_or_default());
+    let mut nearby = wifi_entries(nearby.as_deref().unwrap_or_default());
+    // The active connection already has a UUID-backed row with the same adapter.
+    nearby.retain(|ap| {
+        !ap.connected
+            || !entries
+                .iter()
+                .any(|profile| profile.connected && profile.interface == ap.interface)
+    });
+    entries.append(&mut nearby);
+    (entries, error)
+}
+
+async fn bluetooth_list(enabled: bool, scan: bool) -> (Vec<RadioEntry>, Option<&'static str>) {
+    if enabled && scan {
+        // BlueZ releases discovery when this bounded client disconnects.
+        let _ = command("bluetoothctl", &["--timeout", "6", "scan", "on"], 8, None).await;
+    }
+    let (all, paired, connected) = tokio::join!(
+        run("bluetoothctl", &["devices"]),
+        run("bluetoothctl", &["devices", "Paired"]),
+        run("bluetoothctl", &["devices", "Connected"])
+    );
+    let error = (paired.is_none() || (enabled && (all.is_none() || connected.is_none())))
+        .then_some("Some Bluetooth devices could not be read");
+    (
+        bluetooth_entries(
+            if enabled {
+                all.as_deref().unwrap_or_default()
+            } else {
+                ""
+            },
+            paired.as_deref().unwrap_or_default(),
+            if enabled {
+                connected.as_deref().unwrap_or_default()
+            } else {
+                ""
+            },
+        ),
+        error,
+    )
 }
 
 // Terse nmcli escapes both its delimiter and literal backslashes. Split only unescaped fields.
@@ -260,6 +350,52 @@ fn hardware_address(value: &str) -> bool {
             .all(|part| part.len() == 2 && part.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
+fn profile_id(value: &str) -> bool {
+    value.len() == 36
+        && value.bytes().enumerate().all(|(index, byte)| {
+            if matches!(index, 8 | 13 | 18 | 23) {
+                byte == b'-'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
+}
+
+pub(crate) fn valid_radio_id(value: &str) -> bool {
+    hardware_address(value) || profile_id(value)
+}
+
+fn display_name(text: &str) -> String {
+    text.chars()
+        .filter(|ch| !ch.is_control())
+        .take(128)
+        .collect()
+}
+
+fn saved_wifi_entries(data: &str) -> Vec<RadioEntry> {
+    data.lines()
+        .filter_map(|line| {
+            let [name, id, kind, interface]: [String; 4] = nm_fields(line).try_into().ok()?;
+            if !matches!(kind.as_str(), "802-11-wireless" | "wifi") || !profile_id(&id) {
+                return None;
+            }
+            let connected = !interface.is_empty()
+                && interface != "--"
+                && !interface.chars().any(char::is_control);
+            Some(RadioEntry {
+                id,
+                name: display_name(&name),
+                connected,
+                secured: false,
+                paired: false,
+                saved: true,
+                strength: None,
+                interface,
+            })
+        })
+        .collect()
+}
+
 fn wifi_entries(data: &str) -> Vec<RadioEntry> {
     let mut entries: Vec<_> = data
         .lines()
@@ -276,10 +412,11 @@ fn wifi_entries(data: &str) -> Vec<RadioEntry> {
             }
             Some(RadioEntry {
                 id,
-                name,
+                name: display_name(&name),
                 connected: active == "*",
                 secured: !security.is_empty() && security != "--",
                 paired: false,
+                saved: false,
                 strength: signal.parse::<u8>().ok().filter(|level| *level <= 100),
                 interface,
             })
@@ -297,24 +434,27 @@ fn device(line: &str) -> Option<(&str, &str)> {
 }
 
 fn bluetooth_entries(all: &str, paired: &str, connected: &str) -> Vec<RadioEntry> {
-    let paired: HashSet<_> = paired
-        .lines()
-        .filter_map(device)
-        .map(|(id, _)| id)
-        .collect();
-    let connected: HashSet<_> = connected
-        .lines()
-        .filter_map(device)
-        .map(|(id, _)| id)
-        .collect();
+    let paired_devices: Vec<_> = paired.lines().filter_map(device).collect();
+    let connected_devices: Vec<_> = connected.lines().filter_map(device).collect();
+    let paired_ids: HashSet<_> = paired_devices.iter().map(|(id, _)| *id).collect();
+    let connected_ids: HashSet<_> = connected_devices.iter().map(|(id, _)| *id).collect();
+    let mut seen = HashSet::new();
     all.lines()
         .filter_map(device)
+        .chain(paired_devices)
+        .chain(connected_devices)
+        .filter(|(id, _)| seen.insert(*id))
         .map(|(id, name)| RadioEntry {
             id: id.into(),
-            name: if name.is_empty() { id } else { name }.into(),
-            connected: connected.contains(id),
+            name: if name.is_empty() {
+                id.into()
+            } else {
+                display_name(name)
+            },
+            connected: connected_ids.contains(id),
             secured: false,
-            paired: paired.contains(id),
+            paired: paired_ids.contains(id),
+            saved: false,
             strength: None,
             interface: String::new(),
         })
@@ -372,6 +512,18 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].name, "Guest:5G\\WiFi");
         assert!(entries[0].connected && entries[0].secured);
+    }
+
+    #[test]
+    fn saved_wifi_requires_a_wireless_uuid_and_preserves_profile_names() {
+        let profiles = saved_wifi_entries(
+            r"Studio\:Saved:8e20a701-1a47-45de-b8d9-53e24d57063a:802-11-wireless:
+Wired:165e008c-6f7c-49bb-a0c3-38bc90984d3f:802-3-ethernet:en-test
+Wrong:bad-id:802-11-wireless:wlan0",
+        );
+        assert_eq!(profiles.len(), 1);
+        assert!(profiles[0].saved && !profiles[0].connected);
+        assert_eq!(profiles[0].name, "Studio:Saved");
     }
 
     #[test]

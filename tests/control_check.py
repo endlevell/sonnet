@@ -21,6 +21,7 @@ tool = Path(sys.argv[0]).name
 args = sys.argv[1:]
 state_path = Path(os.environ['SONNET_TEST_PROVIDERS'])
 state = json.loads(state_path.read_text())
+wifi_uuid = 'e0adf29e-f3e7-4997-82ea-415444046320'
 
 if tool == 'nmcli':
     if args == ['radio', 'wifi']:
@@ -32,6 +33,23 @@ if tool == 'nmcli':
             print('en-test:ethernet:connected:Wired test')
         if state['wifi']:
             print('wl-test:wifi:connected:Studio 5G')
+    elif 'NAME,UUID,TYPE,DEVICE' in args:
+        if not state.get('saved_wifi_forgotten'):
+            dev = 'wl-test' if state.get('saved_wifi_connected') else '--'
+            print(r'Studio\:Saved:' + wifi_uuid + ':802-11-wireless:' + dev)
+        print('Wired:165e008c-6f7c-49bb-a0c3-38bc90984d3f:802-3-ethernet:en-test')
+    elif 'connection' in args:
+        assert args[-2:] == ['uuid', wifi_uuid]
+        if 'up' in args:
+            assert '--ask' not in args
+            state['saved_wifi_connected'] = True
+        elif 'delete' in args:
+            state['saved_wifi_forgotten'] = True
+            state['saved_wifi_connected'] = False
+        else:
+            sys.exit(1)
+    elif args[-3:] == ['device', 'disconnect', 'wl-test']:
+        state['saved_wifi_connected'] = False
     elif 'IN-USE,SSID,BSSID,SIGNAL,SECURITY,DEVICE' in args:
         print(r'*:Studio 5G:00\:11\:22\:33\:44\:55:88:WPA2:wl-test')
         flag = '*' if state.get('test_wifi_connected') else ''
@@ -57,8 +75,16 @@ elif tool == 'bluetoothctl':
     if args == ['show']:
         print('Powered: yes' if state['bluetooth'] else 'Powered: no')
     elif args[:1] == ['devices']:
-        if args[-1] != 'Connected' or state.get('test_bluetooth_connected'):
+        if state.get('bluetooth_forgotten'):
+            pass
+        elif args[-1] == 'Paired' or (args[-1] == 'Connected' and state.get('test_bluetooth_connected')):
             print('Device 00:11:22:33:44:57 Fixture Headphones')
+        elif args == ['devices']:
+            print('Device 00:11:22:33:44:58 Nearby Speaker')
+    elif 'remove' in args:
+        assert args[-1] == '00:11:22:33:44:57'
+        state['bluetooth_forgotten'] = True
+        print('Device has been removed')
     elif args[:1] == ['info']:
         print('Connected: ' + ('yes' if state.get('test_bluetooth_connected') else 'no'))
     elif 'connect' in args:
@@ -335,7 +361,36 @@ def main():
                 probe("openRadio", "wifi")
                 wait_for(lambda: not (radio := call("ipc", "control", "get"))["busy"]
                          and (radio["radio"] or {}).get("kind") == "wifi", "Wi-Fi details")
+                saved_id = "e0adf29e-f3e7-4997-82ea-415444046320"
+                def radio_items():
+                    return call("ipc", "control", "get")["radio"]["items"]
+
+                def radio_entry(identifier):
+                    return next((row for row in radio_items() if row["id"] == identifier), None)
+
+                assert radio_entry(saved_id)["name"] == "Studio:Saved"
+                assert radio_entry(saved_id)["saved"]
+                assert all(row["name"] != "Wired" for row in radio_items())
+                wait_for(lambda: float(probe("radioOpacity")) == 1, "Wi-Fi panel fully visible")
+                probe("captureRadio", "wifi")
+                if args.measure:
+                    print("Wi-Fi panel open:", json.dumps(measure({"daemon": daemon, "qs": qml})), flush=True)
+                probe("radioConnect", saved_id)
+                wait_for(lambda: radio_entry(saved_id)["connected"], "reconnect by saved UUID")
+                assert not update("radio", "disconnect", saved_id)["radio"]["password_for"]
+                update("set", "wifi", False, wifi=False)
+                assert radio_entry(saved_id)["saved"]
+                call("ipc", "control", "radio", "connect", saved_id, valid=False)
+                update("set", "wifi", True, wifi=True)
+                probe("radioForget", saved_id)
+                wait_for(lambda: probe("radioForgetPrompt").strip() == "true", "forget confirmation")
+                probe("radioBack")
+                assert radio_entry(saved_id)["saved"]
+                probe("radioForget", saved_id)
+                probe("radioConfirmForget")
+                wait_for(lambda: radio_entry(saved_id) is None, "forget saved network")
                 wifi_id = "00:11:22:33:44:56"
+                call("ipc", "control", "radio", "forget", wifi_id, valid=False)
                 radio = update("radio", "connect", wifi_id)["radio"]
                 assert radio["password_for"] == wifi_id
                 wait_for(lambda: probe("passwordPrompt").strip() == "true", "Wi-Fi password prompt")
@@ -349,8 +404,14 @@ def main():
                 wait_for(lambda: not (radio := call("ipc", "control", "get"))["busy"]
                          and (radio["radio"] or {}).get("kind") == "bluetooth", "Bluetooth details")
                 device_id = "00:11:22:33:44:57"
+                assert radio_entry(device_id)["paired"]
+                wait_for(lambda: float(probe("radioOpacity")) == 1, "Bluetooth panel fully visible")
+                probe("captureRadio", "bluetooth")
                 assert update("radio", "connect", device_id)["radio"]["items"][0]["connected"]
                 assert not update("radio", "disconnect", device_id)["radio"]["items"][0]["connected"]
+                probe("radioForget", device_id)
+                probe("radioConfirmForget")
+                wait_for(lambda: radio_entry(device_id) is None, "forget paired Bluetooth device")
                 probe("closeRadio")
                 wait_for(lambda: call("ipc", "control", "get")["radio"] is None, "close Bluetooth details")
                 probe("capture")

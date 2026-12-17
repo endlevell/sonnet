@@ -1409,3 +1409,18 @@ processes measured 0.0% CPU in both 10-second samples. The collapsed sample
 recorded zero context switches. The fixture checked that the Power menu row
 fits at the default size and captured the states with and without a profile
 provider.
+
+## Saved Wi-Fi and Bluetooth connections
+
+The Control Center fixture reconnected a saved Wi-Fi network by UUID, kept the
+profile visible with Wi-Fi off, exercised cancellation before removal, and
+reconnected and removed a paired Bluetooth device. NetworkManager and BlueZ
+mutations used fixture providers. Both panels were rendered in QuickShell.
+
+| State | Daemon RSS | QuickShell RSS | Daemon CPU | QuickShell CPU |
+|---|---:|---:|---:|---:|
+| Wi-Fi panel open | 7,564 KiB | 178,572 KiB | 0.0% | 0.0% |
+| Collapsed | 7,616 KiB | 184,212 KiB | 0.0% | 0.1% |
+
+Samples used the release daemon and QuickShell software rendering on Void over
+10 seconds per state. The panel adds no polling or persistent discovery process.

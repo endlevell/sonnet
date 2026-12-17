@@ -22,10 +22,25 @@ FocusScope {
     readonly property string passwordId: snapshot?.password_for ?? ""
     property bool passwordDismissed: false
     property bool showPassword: false
-    readonly property bool promptOpen: passwordId !== "" && !passwordDismissed
+    property string forgetId: ""
+    readonly property var forgetEntry: entries.find(entry => entry.id === forgetId) ?? null
+    readonly property bool forgetOpen: forgetEntry !== null
+    readonly property bool promptOpen: passwordId !== "" && !passwordDismissed && !forgetOpen
+    readonly property bool hasPrompt: promptOpen || forgetOpen
+    readonly property string savedTitle: wifi ? "Saved networks" : "Paired devices"
+    readonly property string nearbyTitle: wifi ? "Nearby networks" : "Nearby devices"
     readonly property string passwordNetwork: entries.find(entry => entry.id === passwordId)?.name ?? "Wi-Fi network"
 
-    function cancelPassword(): bool {
+    function isKnown(entry: var): bool {
+        return entry?.saved || entry?.paired || entry?.connected || false;
+    }
+
+    function cancelPrompt(): bool {
+        if (forgetOpen) {
+            forgetId = "";
+            list.forceActiveFocus();
+            return true;
+        }
         if (!promptOpen) return false;
         password.clear();
         passwordDismissed = true;
@@ -39,6 +54,8 @@ FocusScope {
         password.clear();
         showPassword = false;
     }
+
+    onForgetOpenChanged: { if (forgetOpen) cancelButton.forceActiveFocus(); }
 
     onPasswordIdChanged: {
         password.clear();
@@ -59,18 +76,19 @@ FocusScope {
         Label {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: root.promptOpen ? root.passwordNetwork : root.title
+            text: root.forgetOpen ? "Forget connection?" : root.promptOpen ? root.passwordNetwork : root.title
             font.pixelSize: Tokens.controlTimeFont
             font.weight: Font.DemiBold
         }
 
         RowLayout {
-            visible: !root.promptOpen
+            visible: !root.hasPrompt
             Layout.fillWidth: true
             Label {
-                text: root.title
+                text: typeof root.radioEnabled !== "boolean" ? root.title + " unavailable"
+                    : root.title + (root.radioEnabled ? " is on" : " is off")
+                color: Theme.fgDim
                 Layout.fillWidth: true
-                font.weight: Font.DemiBold
             }
             SettingsToggle {
                 label: root.title
@@ -82,15 +100,18 @@ FocusScope {
 
         ListView {
             id: list
-            visible: !root.promptOpen
+            visible: !root.hasPrompt
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             spacing: Tokens.grid
-            model: root.radioEnabled === true ? root.entries : []
+            model: root.entries
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: true
-            Keys.onReturnPressed: if (currentItem?.enabled) currentItem.clicked()
+            Keys.onReturnPressed: event => {
+                if (!event.isAutoRepeat) currentItem?.activate();
+                event.accepted = true;
+            }
             C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
 
             Label {
@@ -105,84 +126,149 @@ FocusScope {
                     : root.wifi ? "No networks found" : "No devices found"
             }
 
-            delegate: C.AbstractButton {
-                id: entry
+            delegate: Column {
+                id: row
                 required property var modelData
                 required property int index
+                readonly property bool known: root.isKnown(modelData)
+                readonly property bool canForget: modelData.saved || modelData.paired
+
                 width: list.width
-                height: Tokens.controlRadioRow
-                enabled: !root.busy
-                hoverEnabled: true
-                focusPolicy: Qt.StrongFocus
-                text: modelData.name
-                Accessible.description: summary.text
-                onClicked: {
-                    list.currentIndex = index;
-                    root.passwordDismissed = false;
-                    root.radioRequested([modelData.connected ? "disconnect" : "connect", modelData.id]);
+                spacing: Tokens.grid
+
+                function activate(): void {
+                    if (entry.enabled) entry.click();
                 }
 
-                background: Rectangle {
-                    radius: Tokens.radiusMedium
-                    color: entry.modelData.connected ? Theme.surfaceRaised
-                        : entry.hovered || entry.visualFocus || entry.down ? Theme.surface : "transparent"
-                    Behavior on color {
-                        enabled: !Motion.reducedMotion
-                        ColorAnimation { duration: Motion.controlFeedbackDuration }
-                    }
+                Label {
+                    width: parent.width
+                    leftPadding: Tokens.grid
+                    bottomPadding: Tokens.grid
+                    visible: row.index === 0 || row.known !== root.isKnown(root.entries[row.index - 1])
+                    text: row.known ? root.savedTitle : root.nearbyTitle
+                    color: Theme.fgDim
+                    font.pixelSize: Tokens.fontCaption
+                    font.weight: Font.DemiBold
                 }
-                contentItem: RowLayout {
-                    spacing: Tokens.controlGap
-                    Rectangle {
-                        Layout.leftMargin: Tokens.grid
-                        Layout.preferredWidth: Tokens.controlBadge
-                        Layout.preferredHeight: width
-                        radius: width / 2
-                        color: entry.modelData.connected ? Theme.accent : Theme.surfaceHighest
-                        AssetIcon {
-                            anchors.centerIn: parent
-                            asset: root.icon
-                            tint: entry.modelData.connected ? Theme.bg : Theme.fgDim
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Label {
+
+                Rectangle {
+                    width: parent.width
+                    height: Tokens.controlRadioRow
+                    radius: Tokens.radiusMedium
+                    color: row.modelData.connected ? Theme.surfaceRaised : Theme.surface
+                    border.width: entry.visualFocus || forgetButton.visualFocus ? Tokens.hairline : 0
+                    border.color: Theme.accent
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Tokens.grid
+                        anchors.rightMargin: Tokens.controlGap
+                        spacing: Tokens.grid
+
+                        C.AbstractButton {
+                            id: entry
+                            objectName: "radioConnection-" + row.modelData.id
                             Layout.fillWidth: true
-                            text: entry.text
-                            font.weight: Font.DemiBold
+                            Layout.fillHeight: true
+                            enabled: !root.busy && root.radioEnabled === true
+                            hoverEnabled: true
+                            focusPolicy: Qt.StrongFocus
+                            text: row.modelData.name
+                            Accessible.name: text
+                            Accessible.description: summary.text
+                            onClicked: {
+                                list.currentIndex = row.index;
+                                root.passwordDismissed = false;
+                                root.radioRequested([row.modelData.connected ? "disconnect" : "connect", row.modelData.id]);
+                            }
+                            Keys.onReturnPressed: event => {
+                                if (!event.isAutoRepeat) entry.click();
+                                event.accepted = true;
+                            }
+
+                            contentItem: RowLayout {
+                                spacing: Tokens.controlGap
+
+                                Rectangle {
+                                    Layout.preferredWidth: Tokens.controlBadge
+                                    Layout.preferredHeight: width
+                                    radius: width / 2
+                                    color: row.modelData.connected ? Theme.accent : Theme.surfaceHighest
+                                    AssetIcon {
+                                        anchors.centerIn: parent
+                                        asset: root.icon
+                                        tint: row.modelData.connected ? Theme.widgetInk(Theme.accent) : Theme.fgDim
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: entry.text
+                                        font.weight: Font.DemiBold
+                                    }
+                                    Label {
+                                        id: summary
+                                        Layout.fillWidth: true
+                                        text: row.modelData.connected ? "Connected"
+                                            : row.modelData.saved ? "Saved in NetworkManager"
+                                            : row.modelData.paired ? "Paired"
+                                            : row.modelData.strength != null
+                                                ? (row.modelData.secured ? "Secured · " : "") + row.modelData.strength + "% signal"
+                                            : row.modelData.secured ? "Secured network" : "Available"
+                                        color: Theme.fgDim
+                                        font.pixelSize: Tokens.fontCaption
+                                    }
+                                }
+
+                                Label {
+                                    visible: entry.enabled
+                                    text: row.modelData.connected ? "Disconnect"
+                                        : !root.wifi && !row.modelData.paired ? "Pair" : "Connect"
+                                    color: entry.hovered ? Theme.accent : Theme.fgDim
+                                    font.pixelSize: Tokens.fontCaption
+                                }
+                            }
                         }
-                        Label {
-                            id: summary
-                            Layout.fillWidth: true
-                            text: entry.modelData.connected ? "Connected"
-                                : !root.wifi ? entry.modelData.paired ? "Paired" : "Available"
-                                : entry.modelData.strength == null ? "" : entry.modelData.strength + "% signal"
-                            color: Theme.fgDim
-                            font.pixelSize: Tokens.fontCaption
+
+                        ActionButton {
+                            id: forgetButton
+                            objectName: "radioForget-" + row.modelData.id
+                            visible: row.canForget
+                            enabled: !root.busy
+                            text: "Forget"
+                            Accessible.description: row.modelData.name
+                            onClicked: root.forgetId = row.modelData.id
                         }
-                    }
-                    AssetIcon {
-                        visible: root.wifi && !entry.modelData.connected && entry.modelData.secured
-                        Layout.rightMargin: Tokens.controlGap
-                        asset: "powermenu/lock.svg"
-                        tint: Theme.fgDim
-                    }
-                    Label {
-                        visible: entry.modelData.connected
-                        Layout.rightMargin: Tokens.controlGap
-                        text: "Disconnect"
-                        color: Theme.fgDim
-                        font.pixelSize: Tokens.fontCaption
                     }
                 }
             }
         }
 
         Item {
-            visible: root.promptOpen
+            visible: root.hasPrompt
             Layout.fillHeight: true
+        }
+        Label {
+            visible: root.forgetOpen
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            horizontalAlignment: Text.AlignHCenter
+            font.weight: Font.DemiBold
+            text: root.forgetEntry?.name ?? ""
+        }
+        Label {
+            visible: root.forgetOpen
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            horizontalAlignment: Text.AlignHCenter
+            color: Theme.fgDim
+            text: root.wifi ? "This removes the Wi-Fi profile and its saved credentials."
+                : "This removes the pairing from this computer."
         }
         RowLayout {
             visible: root.promptOpen
@@ -228,7 +314,7 @@ FocusScope {
             onTextChanged: if (text) Accessible.announce(text, Accessible.Polite)
         }
         Item {
-            visible: root.promptOpen
+            visible: root.hasPrompt
             Layout.fillHeight: true
         }
         RowLayout {
@@ -236,23 +322,36 @@ FocusScope {
             spacing: Tokens.controlGap
             ActionButton {
                 id: scan
-                visible: !root.promptOpen
+                visible: !root.hasPrompt
                 text: root.busy ? "Updating…" : root.wifi ? "Scan" : "Find devices"
                 enabled: !root.busy && root.radioEnabled === true
                 onClicked: root.radioRequested(["scan"])
             }
             ActionButton {
-                visible: root.promptOpen
+                id: cancelButton
+                visible: root.hasPrompt
                 text: "Cancel"
-                onClicked: root.cancelPassword()
+                onClicked: root.cancelPrompt()
             }
             Item { Layout.fillWidth: true }
             ActionButton {
                 id: doneButton
-                visible: !root.promptOpen
+                visible: !root.hasPrompt
                 text: "Done"
                 accented: true
                 onClicked: root.done()
+            }
+            ActionButton {
+                objectName: "radioForgetConfirm"
+                visible: root.forgetOpen
+                enabled: !root.busy
+                text: "Forget"
+                accented: true
+                onClicked: {
+                    root.radioRequested(["forget", root.forgetId]);
+                    root.forgetId = "";
+                    list.forceActiveFocus();
+                }
             }
             ActionButton {
                 visible: root.promptOpen
@@ -279,12 +378,21 @@ FocusScope {
         implicitHeight: Tokens.controlHeaderHeight
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
+        Keys.onReturnPressed: event => {
+            if (!event.isAutoRepeat) button.click();
+            event.accepted = true;
+        }
         contentItem: Label {
             text: button.text
-            color: !button.enabled ? Theme.fgDim : button.accented ? Theme.bg : Theme.fg
+            color: !button.enabled ? Theme.fgDim : button.accented ? Theme.widgetInk(Theme.accent) : Theme.fg
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.weight: Font.DemiBold
+            scale: button.down && !Motion.reducedMotion ? Motion.controlPressScale : 1
+            Behavior on scale {
+                enabled: !Motion.reducedMotion
+                NumberAnimation { duration: Motion.controlFeedbackDuration; easing.type: Motion.incomingEasing }
+            }
         }
         background: Rectangle {
             radius: height / 2

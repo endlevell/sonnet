@@ -56,6 +56,17 @@ ShellRoot {
         function openRadio(kind: string): void {
             find(island, kind === "wifi" ? "controlNetworkTile" : "controlBluetoothTile").advancedRequested();
         }
+        function radioConnect(id: string): void {
+            find(island, "radioConnection-" + id).click();
+        }
+        function radioForget(id: string): void { find(island, "radioForget-" + id).click(); }
+        function radioConfirmForget(): void { find(island, "radioForgetConfirm").click(); }
+        function radioForgetPrompt(): bool { return find(island, "radioForgetConfirm")?.visible ?? false; }
+        function radioBack(): void { island.dismiss(); }
+        function radioOpacity(): real { return find(island, "controlRadioPane")?.opacity ?? 0; }
+        function captureRadio(name: string): void {
+            stage.grabToImage(result => result.saveToFile(Quickshell.env("SONNET_CAPTURE_FILE") + "." + name + ".png"));
+        }
         function closeRadio(): void { find(island, "controlCenter").closeRadio(); }
         function captureBattery(name: string): void {
             stage.grabToImage(result => result.saveToFile(Quickshell.env("SONNET_CAPTURE_FILE") + "." + name + ".png"));

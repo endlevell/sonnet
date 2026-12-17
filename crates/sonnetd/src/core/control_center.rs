@@ -166,7 +166,7 @@ impl ControlCenter {
             let radio_action = matches!(change, Update::Radio(_));
             let scan = matches!(
                 change,
-                Update::Radio(RadioAction::Scan | RadioAction::Open(RadioKind::Wifi))
+                Update::Radio(RadioAction::Scan)
                     | Update::Standard(Some(ControlAction::Wifi(true)))
             );
             let mut password_for = None;
@@ -175,7 +175,9 @@ impl ControlCenter {
                     Some(action.description())
                 }
                 Update::Radio(
-                    action @ (RadioAction::Connect { .. } | RadioAction::Disconnect(_)),
+                    action @ (RadioAction::Connect { .. }
+                    | RadioAction::Disconnect(_)
+                    | RadioAction::Forget(_)),
                 ) => {
                     if let Some(previous) = previous {
                         let (password, error) = previous.change(action).await;
@@ -197,8 +199,7 @@ impl ControlCenter {
                     RadioKind::Wifi => next.wifi,
                     RadioKind::Bluetooth => next.bluetooth,
                 };
-                let (mut radio, read_error) =
-                    RadioSnapshot::read(kind, enabled == Some(true), scan).await;
+                let (mut radio, read_error) = RadioSnapshot::read(kind, enabled, scan).await;
                 radio.password_for = password_for;
                 next.radio = Some(radio);
                 error = error.or(read_error);

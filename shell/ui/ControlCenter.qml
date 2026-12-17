@@ -108,7 +108,7 @@ FocusScope {
     function back(): void {
         if (batteryOpen) closeBattery();
         else if (mixerOpen) closeMixer();
-        else if (!radioPane.loadedItem?.cancelPassword()) closeRadio();
+        else if (!radioPane.loadedItem?.cancelPrompt()) closeRadio();
     }
 
     function closeDetail(): void {
@@ -414,6 +414,7 @@ FocusScope {
 
     IslandPane {
         id: radioPane
+        objectName: "controlRadioPane"
         anchors.fill: parent
         selected: root.radioOpen
         reducedMotion: root.reducedMotion

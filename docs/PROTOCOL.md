@@ -136,12 +136,18 @@ provider values and a user-facing `error` on failed mutations.
 
 `control.radio` accepts `wifi` or `bluetooth` to open details, `scan` to
 discover nearby entries, and `close` to release the detail snapshot. It
-also accepts `connect` and `disconnect` with a listed entry ID. The nullable
-`radio` field in `control.changed` contains `kind`, `items`, and
-`password_for`. When a Wi-Fi connection needs a password, the renderer may
-retry `connect` with a third argument through the owner-only local socket.
-Credentials are passed to NetworkManager on stdin and are never included
-in snapshots.
+accepts `connect`, `disconnect`, and `forget` with an ID from the current
+snapshot. The nullable `radio` field in `control.changed` contains `kind`,
+`items`, and `password_for`. Wi-Fi entries with `saved: true` identify
+NetworkManager profiles by UUID. Nearby Wi-Fi entries use BSSIDs. Bluetooth
+entries use device addresses and expose `paired` and `connected` independently.
+
+The renderer confirms forgetting before sending the request. The daemon accepts
+`forget` for saved Wi-Fi profiles and paired devices. When a nearby Wi-Fi
+connection reports that it needs a password, the renderer may retry `connect`
+with a third argument over the owner-only socket. Credentials are sent to
+NetworkManager on stdin and omitted from snapshots. Saved Wi-Fi activation
+uses the existing profile by UUID.
 
 `control.changed` and `control.get` include the nullable `power_profile` and
 the `power_profiles` array. To set a listed profile while Control Center is

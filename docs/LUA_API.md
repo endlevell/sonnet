@@ -120,6 +120,10 @@ locally and sends it to the daemon; the daemon receives no arbitrary file path t
 `lua.error` subscribers; errors in a `lua.error` listener are logged without recursively
 emitting another `lua.error`. Lua errors do not shut down the daemon.
 
+The built-in `control` target can read saved Wi-Fi and paired Bluetooth
+entries through the [Control Center protocol](PROTOCOL.md#control-center-additive-v1-targetevent).
+Control snapshots omit credentials.
+
 ## Island glance events
 
 The visible island does not move time, battery or weather logic into QML. Scripts can observe

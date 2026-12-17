@@ -498,6 +498,15 @@ releases their textures on close. Downscaled PNGs in the private runtime
 directory supply initial previews on the next open. They are pruned when
 the corresponding windows close and removed on daemon shutdown.
 
+### Saved connections
+
+Control Center reads NetworkManager profiles by UUID and BlueZ pairings by
+device address. Daemon snapshots include available networks and Bluetooth
+devices as well as saved connections that may be out of range. The panels
+request discovery and mutations through the existing `control.radio` target.
+Commands run on demand with deadlines and output limits. Sonnet holds no
+separate store of profiles, Bluetooth pairings, or passwords.
+
 ### Battery and power
 
 The Battery & Power detail pane loads when the user selects the Control Center
