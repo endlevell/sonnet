@@ -1467,3 +1467,8 @@ verified that the one-app viewport exactly matches the row height and returns
 to that height when a second app exits. A ten-second collapsed sample used
 7,284 KiB RSS for the daemon and 176,716 KiB for QuickShell, with 0.0% CPU
 for both and zero QuickShell context switches.
+
+The horizontal carousel fixture checked single-app sizing, a six-app scroll
+range, keyboard selection, app removal, and the custom menu handoff. In the
+ten-second collapsed sample, the daemon used 7,260 KiB RSS and QuickShell
+used 161,112 KiB RSS. Both measured 0.0% CPU.

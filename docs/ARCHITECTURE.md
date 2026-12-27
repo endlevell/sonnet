@@ -221,8 +221,9 @@ name, using a stable process handle and checking the owner's Wayland socket.
 The desktop pane reads workspaces, MPRIS players, and status notifier items
 through QuickShell's native models. It is loaded on demand. Super+K opens the
 standalone tray mode using the island's normal shape and content transitions.
-The tray lists registered StatusNotifierItems and sizes the island to its
-visible rows up to a scrollable limit. Both tray views render app-exported
+The tray shows registered StatusNotifierItems as a horizontal carousel of
+icons and names. The island fits up to four visible apps, with the remaining
+items available by scrolling. Both tray views render app-exported
 DBusMenu entries in a shared themed pane. It forwards actions to QuickShell,
 preserves menu states and submenus, and releases menu handles on close.
 When a monitor's active workspace changes, the idle island briefly shows a group of up to three

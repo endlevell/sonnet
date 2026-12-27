@@ -116,7 +116,8 @@ T.Control {
     readonly property real controlTargetHeight: Tokens.islandPageFooter + (islandPage === 2 ? mediaContent.height
         : islandPage === defaultIslandPage ? (controlContent.loadedItem?.preferredPageHeight ?? Tokens.controlPageHeight)
         : Tokens.controlPageHeight)
-    readonly property real trayTargetHeight: trayContent.loadedItem?.preferredHeight ?? Tokens.trayHeaderSpace + Tokens.trayRow
+    readonly property real trayTargetWidth: trayContent.loadedItem?.preferredWidth ?? Tokens.trayEmptyWidth
+    readonly property real trayTargetHeight: trayContent.loadedItem?.preferredHeight ?? Tokens.trayCarouselHeight
     readonly property real wallpaperTargetHeight: (wallpaperSnapshot.total ? Tokens.wallpaperBaseHeight : Tokens.wallpaperEmptyHeight)
         + (wallpaperSnapshot.error ? Tokens.wallpaperStatusHeight : 0)
     readonly property real launcherTargetHeight: Tokens.launcherSearchHeight + Tokens.launcherRowInset * 2
@@ -153,7 +154,7 @@ T.Control {
         : shapeMode === "power-menu" ? Tokens.powerWidth
         : shapeMode === "control-center" ? Tokens.controlWidth
         : shapeMode === "desktop" ? Tokens.desktopWidth
-        : shapeMode === "tray" ? Tokens.trayWidth
+        : shapeMode === "tray" ? trayTargetWidth
         : shapeMode === "clipboard" ? Tokens.clipboardWidth
         : shapeMode === "screenshot" ? Tokens.captureWidth
         : shapeMode === "wallpaper" ? Tokens.wallpaperWidth
