@@ -18,7 +18,6 @@ Rectangle {
 
     readonly property real contentScale: Math.min(width / Tokens.widgetWidth, height / Tokens.widgetHeight)
     readonly property bool portrait: height > width
-    readonly property bool wide: width > height * Tokens.widgetWideRatio
     readonly property var weather: Daemon.glance?.weather ?? ({})
     readonly property var memory: statistics?.memory
     readonly property var load: statistics?.load
@@ -89,6 +88,60 @@ Rectangle {
     component Inset: Item {
         anchors.fill: parent
         anchors.margins: Tokens.widgetInset
+    }
+    component Heading: Label {
+        font.family: Tokens.fontDisplay
+        font.pixelSize: Tokens.widgetTitleSize
+        font.weight: Font.Bold
+    }
+    component Reading: Value {
+        displaySize: Tokens.widgetDisplaySize
+        font.family: Tokens.fontDisplay
+        font.weight: Font.ExtraBold
+    }
+    component StateReveal: Item {
+        id: reveal
+        required property string stateKey
+        property bool ready: false
+        property real progress: 1
+        opacity: 0.72 + 0.28 * progress
+        transform: Translate { y: Motion.reducedMotion ? 0 : (1 - reveal.progress) * Tokens.grid }
+
+        Component.onCompleted: ready = true
+        onStateKeyChanged: {
+            if (!ready || !visible) return;
+            arrival.restart();
+        }
+        NumberAnimation {
+            id: arrival
+            target: reveal
+            property: "progress"
+            from: 0
+            to: 1
+            duration: Math.round((Motion.reducedMotion ? Motion.controlFeedbackDuration : Motion.incomingDuration) / Motion.timeScale)
+            easing.type: Motion.incomingEasing
+        }
+    }
+    component Meter: Rectangle {
+        id: track
+        required property real fraction
+        property real displayed: Math.max(0, Math.min(1, fraction))
+        implicitHeight: Tokens.widgetMeterSize
+        radius: height / 2
+        color: card.deep
+        Behavior on displayed {
+            enabled: !Motion.reducedMotion && track.visible
+            NumberAnimation {
+                duration: Math.round(Motion.incomingDuration / Motion.timeScale)
+                easing.type: Motion.incomingEasing
+            }
+        }
+        Rectangle {
+            width: track.width * track.displayed
+            height: parent.height
+            radius: Math.min(width, height) / 2
+            color: card.tonal
+        }
     }
 
     Component {
@@ -179,52 +232,81 @@ Rectangle {
         id: weatherView
         Inset {
             id: forecast
-            Rectangle {
+            readonly property string temperature: card.weather.temperature ?? "—"
+            readonly property bool hasReading: !temperature.startsWith("—")
+            readonly property bool sunny: card.weather.condition?.toLowerCase().startsWith("clear") ?? false
+            readonly property bool hasRange: !!card.weather.high && !!card.weather.low
+
+            Item {
                 id: weatherMark
-                anchors.left: parent.left
-                y: card.portrait ? (forecast.height - height) / 3 : card.wide ? (forecast.height - height) / 2 : 0
-                width: Tokens.grid * 9
+                width: Math.min(parent.height, card.portrait ? parent.width * 0.6 : parent.width * 0.4,
+                    Tokens.widgetShapeSize + Tokens.widgetInset)
                 height: width
-                radius: width / 2
-                bottomRightRadius: Tokens.grid * 3
-                color: card.deep
+                x: card.portrait ? (parent.width - width) / 2 : parent.width - width
+                y: card.portrait ? (readings.y - height) / 2 : (parent.height - height) / 2
+
+                Item {
+                    id: petals
+                    anchors.fill: parent
+                    rotation: forecast.sunny ? 30 : 0
+                    Behavior on rotation {
+                        enabled: !Motion.reducedMotion && petals.visible
+                        NumberAnimation {
+                            duration: Math.round(Motion.incomingDuration / Motion.timeScale)
+                            easing.type: Motion.incomingEasing
+                        }
+                    }
+                    Repeater {
+                        model: 3
+                        delegate: Rectangle {
+                            required property int index
+                            anchors.centerIn: parent
+                            width: parent.width
+                            height: parent.height * 0.54
+                            radius: height / 2
+                            rotation: index * 60
+                            color: forecast.hasReading ? card.tonal : card.deep
+                        }
+                    }
+                }
                 AssetIcon {
                     anchors.centerIn: parent
-                    width: Tokens.grid * 6
+                    width: weatherMark.width * 0.46
                     height: width
-                    asset: card.weather.condition?.toLowerCase().includes("clear") ? "control/brightness.svg" : "ui/cloud.svg"
-                    tint: card.deepInk
+                    asset: forecast.sunny ? "control/brightness.svg" : "ui/cloud.svg"
+                    tint: forecast.hasReading ? card.tonalInk : card.deepInk
                 }
             }
+
             Column {
-                anchors.left: weatherMark.right
-                anchors.leftMargin: Tokens.grid * 2
-                width: (card.wide ? parent.width / 2 : parent.width) - x
-                y: card.wide ? (parent.height - height) / 2 : weatherMark.y
-                spacing: Tokens.grid
-                Label { width: parent.width; text: card.weather.location || "Weather"; font.weight: Font.Bold }
+                id: readings
+                width: card.portrait ? parent.width : Math.max(0, weatherMark.x - Tokens.grid)
+                y: card.portrait ? parent.height - height : (parent.height - height) / 2
+                spacing: Tokens.grid / 2
+
+                Heading { width: parent.width; text: card.weather.location || "Weather" }
+                StateReveal {
+                    width: parent.width
+                    height: current.implicitHeight
+                    stateKey: forecast.temperature
+                    Reading {
+                        id: current
+                        width: parent.width
+                        text: forecast.hasReading ? forecast.temperature : "—"
+                    }
+                }
+                Label {
+                    width: parent.width
+                    color: Theme.fgDim
+                    text: forecast.hasReading ? card.weather.condition : card.weather.condition === "Online weather is off"
+                        ? "Online weather off" : "Unavailable"
+                }
                 Detail {
                     width: parent.width
-                    text: card.weather.condition || "Unavailable"
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 2
+                    visible: forecast.hasRange
+                    color: Theme.fgDim
+                    text: "H " + (card.weather.high ?? "") + "   L " + (card.weather.low ?? "")
                 }
-            }
-            Value {
-                id: temperature
-                x: card.wide ? parent.width / 2 : 0
-                y: card.wide ? (parent.height - height) / 2
-                    : card.portrait ? weatherMark.y + weatherMark.height + Tokens.widgetInset : parent.height - height
-                width: parent.width - x - (range.visible ? range.width + Tokens.grid * 2 : 0)
-                displaySize: Tokens.grid * 10
-                text: Daemon.temperature.startsWith("—") ? "—" : Daemon.temperature
-            }
-            Detail {
-                id: range
-                anchors.right: parent.right
-                anchors.baseline: temperature.baseline
-                visible: !!card.weather.high && !!card.weather.low
-                text: (card.weather.low ?? "") + "  /  " + (card.weather.high ?? "")
             }
         }
     }
@@ -234,44 +316,100 @@ Rectangle {
         Inset {
             id: calendarFace
             readonly property date today: Daemon.glance?.clock ? new Date() : new Date(0)
-            Value {
-                id: day
+            readonly property int dayIndex: (today.getDay() + 6) % 7
+            readonly property bool ready: !!Daemon.glance?.clock
+
+            StateReveal {
                 anchors.left: parent.left
-                anchors.verticalCenter: parent.top
-                anchors.verticalCenterOffset: week.y / 2
-                width: parent.width / 2
-                text: Qt.formatDate(calendarFace.today, "dd")
-            }
-            Column {
-                anchors.left: day.right
                 anchors.right: parent.right
-                anchors.verticalCenter: day.verticalCenter
-                spacing: Tokens.grid
-                Label { width: parent.width; text: Qt.formatDate(calendarFace.today, "MMMM"); font.weight: Font.Bold }
-                Detail { width: parent.width; text: Qt.formatDate(calendarFace.today, "dddd") }
+                anchors.top: parent.top
+                anchors.bottom: week.top
+                stateKey: calendarFace.today.toDateString()
+
+                Rectangle {
+                    id: dateTile
+                    x: card.portrait ? (parent.width - width) / 2 : 0
+                    y: card.portrait ? (parent.height - height - dateCopy.height - Tokens.grid * 2) / 2
+                        : (parent.height - height) / 2
+                    width: Math.min(parent.width * (card.portrait ? 0.72 : 0.42), height + Tokens.grid * 2)
+                    height: card.portrait ? Math.min(parent.height * 0.6, Tokens.widgetShapeSize * 1.5)
+                        : Math.min(parent.height - Tokens.grid, Tokens.widgetShapeSize)
+                    radius: height / 2
+                    bottomRightRadius: Tokens.grid * 2
+                    color: card.deep
+                    Reading {
+                        anchors.fill: parent
+                        anchors.margins: Tokens.grid
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        displaySize: card.portrait ? Math.min(width * 0.74, height * 0.8) : Tokens.widgetDisplaySize
+                        color: card.deepInk
+                        text: calendarFace.ready ? Qt.formatDate(calendarFace.today, "d") : "—"
+                    }
+                }
+                Column {
+                    id: dateCopy
+                    x: card.portrait ? 0 : dateTile.width + Tokens.grid * 2
+                    y: card.portrait ? dateTile.y + dateTile.height + Tokens.grid * 2 : (parent.height - height) / 2
+                    width: parent.width - x
+                    spacing: Tokens.grid / 2
+                    Heading {
+                        width: parent.width
+                        text: calendarFace.ready ? Qt.formatDate(calendarFace.today, "MMMM") : "Calendar"
+                        horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
+                    }
+                    Label {
+                        width: parent.width
+                        text: calendarFace.ready ? Qt.formatDate(calendarFace.today, "dddd") : ""
+                        horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
+                        color: Theme.fgDim
+                    }
+                }
             }
+
             Row {
                 id: week
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(parent.width, Tokens.widgetWidth - Tokens.widgetInset * 2)
-                spacing: Tokens.grid
+                width: Math.min(parent.width, Tokens.widgetWidth + Tokens.widgetInset)
+                height: Tokens.widgetWeekCellHeight
+                spacing: Tokens.grid / 2
                 Repeater {
                     model: 7
                     delegate: Rectangle {
                         id: weekday
                         required property int index
-                        readonly property bool active: index === (calendarFace.today.getDay() + 6) % 7
+                        readonly property bool active: calendarFace.ready && index === calendarFace.dayIndex
+                        readonly property date date: new Date(calendarFace.today.getFullYear(), calendarFace.today.getMonth(),
+                            calendarFace.today.getDate() - calendarFace.dayIndex + index)
                         width: (week.width - week.spacing * 6) / 7
-                        height: Tokens.grid * 7
-                        radius: width / 2
-                        color: active ? card.deep : "transparent"
-                        Label {
-                            anchors.centerIn: parent
-                            text: Qt.formatDate(new Date(2024, 0, weekday.index + 1), "ddd").slice(0, 1)
-                            color: weekday.active ? card.deepInk : card.ink
-                            font.weight: weekday.active ? Font.Bold : Font.Medium
+                        height: week.height
+                        radius: active ? width / 2 : Tokens.grid * 1.5
+                        color: active ? card.tonal : card.deep
+                        Behavior on radius {
+                            enabled: !Motion.reducedMotion
+                            NumberAnimation { duration: Math.round(Motion.controlFeedbackDuration / Motion.timeScale); easing.type: Motion.incomingEasing }
                         }
+                        Behavior on color { ColorAnimation { duration: Math.round(Motion.controlFeedbackDuration / Motion.timeScale) } }
+
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width
+                            Detail {
+                                width: parent.width
+                                text: Qt.formatDate(weekday.date, "ddd").slice(0, 1)
+                                horizontalAlignment: Text.AlignHCenter
+                                color: weekday.active ? card.tonalInk : card.deepInk
+                            }
+                            Label {
+                                width: parent.width
+                                text: calendarFace.ready ? Qt.formatDate(weekday.date, "d") : "—"
+                                font.weight: weekday.active ? Font.Bold : Font.Medium
+                                horizontalAlignment: Text.AlignHCenter
+                                color: weekday.active ? card.tonalInk : card.deepInk
+                            }
+                        }
+                        Accessible.name: Qt.formatDate(date, "ddd, d MMM")
                     }
                 }
             }
@@ -281,64 +419,60 @@ Rectangle {
     Component {
         id: system
         Inset {
-            id: systemFace
             Column {
-                id: loadSummary
+                id: systemSummary
+                width: card.portrait ? parent.width : parent.width - averages.width - Tokens.widgetInset
                 y: card.portrait ? 0 : (parent.height - height) / 2
-                width: card.portrait ? parent.width : parent.width - averages.width - Tokens.grid * 2
-                spacing: Tokens.grid
-                Label {
+                spacing: Tokens.grid / 2
+                Heading { width: parent.width; text: "Load" }
+                Reading {
                     width: parent.width
-                    text: "System load"
-                    font.weight: Font.Bold
-                    horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 2
-                }
-                Value {
-                    width: parent.width
-                    horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
                     text: card.load ? card.load[0].toFixed(2) : "—"
                 }
+                Detail {
+                    width: parent.width
+                    text: card.statistics?.cpus ? card.statistics.cpus + " logical CPUs" : "Unavailable"
+                    color: Theme.fgDim
+                }
             }
-            Row {
+
+            Column {
                 id: averages
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                width: card.portrait ? systemFace.width : systemFace.width / 2
-                height: card.portrait ? systemFace.height - loadSummary.height - Tokens.widgetInset : systemFace.height
+                width: card.portrait ? parent.width : parent.width * 0.48
+                height: card.portrait ? Math.max(0, parent.height - systemSummary.height - Tokens.grid) : parent.height
                 spacing: Tokens.grid
                 Repeater {
-                    model: ["1m", "5m", "15m"]
+                    model: ["1 min", "5 min", "15 min"]
                     delegate: Item {
                         id: sample
                         required property int index
                         required property string modelData
-                        readonly property real fraction: Math.min(1, (card.load?.[index] ?? 0) / Math.max(1, card.statistics.cpus ?? 1))
-                        width: (averages.width - averages.spacing * 2) / 3
-                        height: averages.height
-                        Rectangle {
-                            anchors.top: parent.top
-                            anchors.bottom: interval.top
-                            anchors.bottomMargin: Tokens.grid
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.width
-                            radius: width / 2
-                            color: Qt.tint(card.deep, Qt.alpha(card.tonal, 0.22))
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                width: parent.width
-                                height: Math.min(parent.height, Math.max(Tokens.grid, parent.height * sample.fraction))
-                                radius: width / 2
-                                color: card.tonal
-                                visible: !!card.load
-                            }
-                        }
+                        readonly property real value: card.load?.[index] ?? 0
+                        width: averages.width
+                        height: (averages.height - averages.spacing * 2) / 3
+
                         Detail {
                             id: interval
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
+                            anchors.top: parent.top
+                            anchors.left: parent.left
                             text: sample.modelData
+                            color: Theme.fgDim
+                        }
+                        Detail {
+                            anchors.baseline: interval.baseline
+                            anchors.right: parent.right
+                            text: card.load ? sample.value.toFixed(2) : "—"
+                            font.weight: Font.DemiBold
+                            font.features: { "tnum": 1 }
+                        }
+                        Meter {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: Math.max(Tokens.hairline, (parent.height - interval.height) * 0.65)
+                            fraction: sample.value / Math.max(1, card.statistics?.cpus ?? 1)
                         }
                     }
                 }
@@ -349,46 +483,67 @@ Rectangle {
     Component {
         id: memoryView
         Inset {
-            Label {
-                y: card.portrait ? usage.y - height - Tokens.grid : 0
+            id: memoryFace
+            Heading {
+                id: memoryTitle
                 anchors.left: parent.left
+                anchors.top: parent.top
+                width: parent.width
                 text: "Memory"
-                font.weight: Font.Bold
-            }
-            Detail {
-                id: memoryDetail
-                anchors.right: parent.right
-                anchors.verticalCenter: usage.verticalCenter
-                width: Math.min(implicitWidth, parent.width / 2)
-                horizontalAlignment: Text.AlignRight
-                text: card.memory ? card.memory.used.toFixed(1) + " / " + card.memory.total.toFixed(1) + " GiB" : ""
-            }
-            Value {
-                id: usage
-                anchors.left: parent.left
-                width: parent.width - memoryDetail.width - Tokens.grid * 2
-                y: card.portrait ? (meter.y - height) / 2 : meter.y - height - Tokens.grid
-                displaySize: Tokens.grid * 9
-                text: card.memory ? card.memory.percent + "%" : "—"
             }
             Rectangle {
+                id: memoryCapsule
+                visible: card.portrait
+                anchors.centerIn: usage
+                width: Math.min(memoryFace.width, usage.height) * 0.86
+                height: width
+                radius: width / 2
+                topRightRadius: radius * 0.6
+                color: card.deep
+            }
+            Reading {
+                id: usage
+                anchors.left: parent.left
+                anchors.top: card.portrait ? memoryTitle.bottom : undefined
+                anchors.bottom: card.portrait ? memoryDetail.top : meter.top
+                anchors.bottomMargin: Tokens.grid
+                width: card.portrait ? parent.width : parent.width * 0.56
+                displaySize: card.portrait ? Math.max(Tokens.fontBody, Math.min(memoryCapsule.width * 0.4, Tokens.widgetDisplaySize * 1.4))
+                    : Tokens.widgetDisplaySize + Tokens.grid
+                horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
+                verticalAlignment: Text.AlignVCenter
+                color: card.portrait ? card.deepInk : card.ink
+                text: card.memory ? card.memory.percent + "%" : "—"
+            }
+            Column {
+                id: memoryDetail
+                anchors.right: parent.right
+                anchors.bottom: card.portrait ? meter.top : undefined
+                anchors.bottomMargin: Tokens.grid * 2
+                anchors.verticalCenter: card.portrait ? undefined : usage.verticalCenter
+                width: card.portrait ? parent.width : parent.width - usage.width - Tokens.grid
+                spacing: Tokens.grid / 2
+                Label {
+                    width: parent.width
+                    text: card.memory ? card.memory.used.toFixed(1) + " GiB" : "Unavailable"
+                    horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                }
+                Detail {
+                    width: parent.width
+                    visible: !!card.memory
+                    text: "of " + (card.memory?.total?.toFixed(1) ?? "") + " GiB"
+                    horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
+                    color: Theme.fgDim
+                }
+            }
+            Meter {
                 id: meter
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: Tokens.grid * 4
-                radius: height / 2
-                color: Theme.surfaceHighest
-                Rectangle {
-                    width: parent.width * Math.max(0, Math.min(1, (card.memory?.percent ?? 0) / 100))
-                    height: parent.height
-                    radius: parent.radius
-                    color: card.tonal
-                    Behavior on width {
-                        enabled: !Motion.reducedMotion
-                        NumberAnimation { duration: Motion.incomingDuration; easing.type: Motion.incomingEasing }
-                    }
-                }
+                fraction: (card.memory?.percent ?? 0) / 100
             }
         }
     }
@@ -396,86 +551,121 @@ Rectangle {
     Component {
         id: music
         Inset {
+            id: playerFace
+            readonly property bool playing: !!card.player?.isPlaying
+            readonly property string title: card.player?.trackTitle || card.player?.identity || "No media"
+            readonly property string artist: card.player?.trackArtist || (card.player ? "" : "Play something to start")
+
             Rectangle {
                 id: artworkFrame
+                readonly property bool roundedArtwork: GraphicsInfo.api !== GraphicsInfo.Software
+                    && GraphicsInfo.api !== GraphicsInfo.Unknown
                 x: card.portrait ? (parent.width - width) / 2 : 0
-                y: card.portrait ? (parent.height - height - Tokens.widgetInset - textAndControls.height) / 2
-                    : (parent.height - height) / 2
-                width: card.portrait ? Math.min(parent.height - textAndControls.height - Tokens.widgetInset, parent.width * 0.62)
-                    : Math.min(parent.height, parent.width / 3)
+                y: card.portrait ? (textAndControls.y - height) / 2 : (parent.height - height) / 2
+                width: card.portrait ? Math.max(0, Math.min(textAndControls.y - Tokens.grid, parent.width * 0.77))
+                    : Math.min(parent.height, parent.width * 0.37)
                 height: width
-                radius: width / 3
+                radius: width * (playerFace.playing ? 0.28 : 0.42)
                 color: card.tonal
+                Behavior on radius {
+                    enabled: !Motion.reducedMotion && artworkFrame.visible
+                    NumberAnimation {
+                        duration: Math.round(Motion.incomingDuration / Motion.timeScale)
+                        easing.type: Motion.incomingEasing
+                    }
+                }
                 AssetIcon {
                     anchors.centerIn: parent
-                    width: Tokens.grid * 5
+                    width: parent.width * 0.45
                     height: width
                     asset: "settings/media.svg"
                     tint: card.tonalInk
                     visible: artwork.status !== Image.Ready
                 }
                 ClippingRectangle {
+                    id: roundedCover
                     anchors.fill: parent
-                    visible: artwork.status === Image.Ready
+                    visible: artworkFrame.roundedArtwork && artwork.opacity > 0
                     color: "transparent"
                     radius: artworkFrame.radius
-                    Image {
-                        id: artwork
-                        anchors.fill: parent
-                        source: card.player?.trackArtUrl ?? ""
-                        fillMode: Image.PreserveAspectCrop
-                        sourceSize: Qt.size(Math.ceil(width * card.contentScale), Math.ceil(height * card.contentScale))
-                        asynchronous: true
+                }
+                Image {
+                    id: artwork
+                    parent: artworkFrame.roundedArtwork ? roundedCover.contentItem : artworkFrame
+                    anchors.fill: parent
+                    opacity: status === Image.Ready ? 1 : 0
+                    source: card.player?.trackArtUrl ?? ""
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize: Qt.size(Math.ceil(width * card.contentScale), Math.ceil(height * card.contentScale))
+                    asynchronous: true
+                    Behavior on opacity {
+                        NumberAnimation { duration: Math.round(Motion.controlFeedbackDuration / Motion.timeScale) }
                     }
                 }
             }
             Column {
                 id: textAndControls
-                x: card.portrait ? 0 : artworkFrame.width + Tokens.grid * 2
-                y: card.portrait ? artworkFrame.y + artworkFrame.height + Tokens.widgetInset : (parent.height - height) / 2
+                x: card.portrait ? 0 : artworkFrame.width + Tokens.widgetInset * 0.75
+                y: card.portrait ? parent.height - height : (parent.height - height) / 2
                 width: parent.width - x
-                spacing: Tokens.grid
-                Label {
+                spacing: Tokens.grid * 1.5
+
+                StateReveal {
                     width: parent.width
-                    text: card.player?.trackTitle || card.player?.identity || "No media"
-                    font.weight: Font.Bold
-                    horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
-                }
-                Detail {
-                    width: parent.width
-                    text: card.player?.trackArtist ?? ""
-                    visible: text.length > 0
-                    horizontalAlignment: card.portrait ? Text.AlignHCenter : Text.AlignLeft
+                    height: metadata.implicitHeight
+                    stateKey: playerFace.title + "\n" + playerFace.artist
+                    Column {
+                        id: metadata
+                        width: parent.width
+                        spacing: Tokens.grid / 2
+                        Heading {
+                            width: parent.width
+                            text: playerFace.title
+                            wrapMode: Text.Wrap
+                            maximumLineCount: Tokens.fontBody <= Tokens.grid * 3 ? 2 : 1
+                        }
+                        Label {
+                            width: parent.width
+                            text: playerFace.artist
+                            visible: text.length > 0
+                            color: Theme.fgDim
+                        }
+                    }
                 }
                 Row {
-                    x: card.portrait ? (parent.width - width) / 2 : 0
-                    width: Math.min(Tokens.grid * 25, parent.width)
-                    spacing: Tokens.grid
+                    id: controls
+                    width: Math.min(Tokens.widgetTransportSize * 4, parent.width)
+                    height: Tokens.widgetTransportSize
+                    spacing: Tokens.grid / 2
                     Repeater {
                         model: ["previous", "play", "next"]
                         delegate: T.AbstractButton {
                             id: transport
                             required property string modelData
+                            readonly property bool primary: modelData === "play"
                             readonly property bool previous: modelData === "previous"
-                            readonly property bool next: modelData === "next"
-                            readonly property bool primary: !previous && !next
-                            readonly property bool playing: !!card.player?.isPlaying
-                            text: previous ? "Previous track" : next ? "Next track" : playing ? "Pause" : "Play"
-                            width: Math.max(0, Math.min(Tokens.grid * (primary ? 9 : 7),
-                                (parent.width - parent.spacing * 2) / 3 + (primary ? Tokens.grid : -Tokens.grid / 2)))
-                            height: Tokens.grid * 7
+                            readonly property bool focused: visualFocus || hovered
+                            text: primary ? (playerFace.playing ? "Pause" : "Play")
+                                : (previous ? "Previous track" : "Next track")
+                            width: (controls.width - controls.spacing * 2) * (primary ? 0.42 : 0.29)
+                            height: controls.height
                             focusPolicy: card.interactive ? Qt.StrongFocus : Qt.NoFocus
                             hoverEnabled: card.interactive
-                            enabled: (previous ? card.player?.canGoPrevious
-                                : next ? card.player?.canGoNext : card.player?.canTogglePlaying) === true
-                            opacity: enabled ? 1 : 0.52
+                            enabled: (primary ? card.player?.canTogglePlaying
+                                : previous ? card.player?.canGoPrevious : card.player?.canGoNext) === true
+                            opacity: enabled ? 1 : 0.54
+                            scale: down && !Motion.reducedMotion ? Motion.controlPressScale : 1
+                            Behavior on scale {
+                                NumberAnimation { duration: Math.round(Motion.controlFeedbackDuration / Motion.timeScale); easing.type: Motion.incomingEasing }
+                            }
                             background: Rectangle {
-                                radius: transport.primary && !transport.down ? Tokens.grid * 2 : height / 2
-                                color: transport.primary || transport.hovered || transport.visualFocus
-                                    ? card.tonal : Qt.tint(card.tonal, Qt.alpha(card.deep, 0.24))
+                                radius: transport.primary && (playerFace.playing || transport.down) ? Tokens.grid * 2 : height / 2
+                                color: transport.primary || transport.focused ? card.tonal : card.deep
+                                border.width: transport.visualFocus ? Tokens.hairline : 0
+                                border.color: card.tonalInk
                                 Behavior on radius {
                                     enabled: !Motion.reducedMotion
-                                    NumberAnimation { duration: Motion.controlFeedbackDuration }
+                                    NumberAnimation { duration: Math.round(Motion.controlFeedbackDuration / Motion.timeScale); easing.type: Motion.incomingEasing }
                                 }
                             }
                             contentItem: Item {
@@ -483,15 +673,15 @@ Rectangle {
                                     anchors.centerIn: parent
                                     width: Tokens.grid * 4
                                     height: width
-                                    asset: "media/" + (transport.primary && transport.playing ? "pause" : transport.modelData) + ".svg"
-                                    tint: card.tonalInk
+                                    asset: "media/" + (transport.primary && playerFace.playing ? "pause" : transport.modelData) + ".svg"
+                                    tint: transport.primary || transport.focused ? card.tonalInk : card.deepInk
                                 }
                             }
                             onClicked: {
                                 if (!card.interactive) return;
-                                if (previous) card.player?.previous();
-                                else if (next) card.player?.next();
-                                else card.player?.togglePlaying();
+                                if (primary) card.player?.togglePlaying();
+                                else if (previous) card.player?.previous();
+                                else card.player?.next();
                             }
                         }
                     }
@@ -517,17 +707,77 @@ Rectangle {
     Component {
         id: visualizer
         Inset {
-            MediaVisualizer {
-                anchors.fill: parent
-                opened: card.spectrum !== null
-                playing: !!card.player?.isPlaying
-                reducedMotion: Motion.reducedMotion
-                sharedFeed: card.spectrum
-                color: "transparent"
-                compactStatus: true
-                contentInset: Tokens.grid * 2
-                barAccent: card.tonal
-                flatBars: true
+            id: spectrumView
+            readonly property var levels: card.spectrum?.levels ?? []
+            readonly property bool available: Daemon.connected && card.spectrum !== null && !card.spectrum.failed
+            readonly property string status: !available ? "Unavailable"
+                : !(card.player?.isPlaying ?? false) ? "No audio"
+                : levels.length ? "System output" : "Listening…"
+
+            Heading {
+                id: spectrumTitle
+                anchors.left: parent.left
+                anchors.top: parent.top
+                width: parent.width
+                text: "Visualizer"
+            }
+            Detail {
+                id: spectrumStatus
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                width: parent.width
+                text: spectrumView.status
+                color: Theme.fgDim
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: spectrumTitle.bottom
+                anchors.bottom: spectrumStatus.top
+                anchors.topMargin: Tokens.grid
+                anchors.bottomMargin: Tokens.grid
+                color: card.deep
+                radius: Tokens.widgetRadius
+
+                Row {
+                    id: chart
+                    anchors.fill: parent
+                    anchors.margins: Tokens.grid * 2
+                    spacing: Tokens.mediaSpectrumGap
+                    Accessible.ignored: true
+                    Repeater {
+                        model: Tokens.mediaSpectrumBands
+                        delegate: Item {
+                            id: band
+                            required property int index
+                            readonly property real level: (spectrumView.levels[index] ?? 0) / 100
+                            width: Math.max(0, (chart.width - chart.spacing * (Tokens.mediaSpectrumBands - 1)) / Tokens.mediaSpectrumBands)
+                            height: chart.height
+
+                            Rectangle {
+                                id: amplitude
+                                anchors.centerIn: parent
+                                width: parent.width
+                                height: Math.max(width, parent.height * band.level)
+                                radius: width / 2
+                                color: card.tonal
+                                opacity: spectrumView.levels.length ? 1 : 0.52
+                                Behavior on height {
+                                    id: response
+                                    enabled: !Motion.reducedMotion && card.visible
+                                    NumberAnimation {
+                                        duration: Math.round((response.targetValue > amplitude.height
+                                            ? Motion.mediaSpectrumAttack : Motion.mediaSpectrumDecay) / Motion.timeScale)
+                                        easing.type: Motion.incomingEasing
+                                    }
+                                }
+                                Behavior on opacity {
+                                    NumberAnimation { duration: Math.round(Motion.controlFeedbackDuration / Motion.timeScale) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -128,7 +128,12 @@ QtObject {
     readonly property int widgetInset: grid * 3
     readonly property int widgetRadius: radiusLarge + grid
     readonly property int widgetValueSize: grid * 11
-    readonly property real widgetWideRatio: 2.2
+    readonly property int widgetDisplaySize: grid * 10
+    readonly property int widgetTitleSize: fontBody + grid
+    readonly property int widgetShapeSize: grid * 16
+    readonly property int widgetMeterSize: grid * 4
+    readonly property int widgetTransportSize: grid * 7
+    readonly property int widgetWeekCellHeight: grid * 8
     readonly property real widgetClockScale: 1.4
     readonly property real widgetClockDigitAdvance: 0.61
     readonly property real widgetClockRowOffset: 0.045

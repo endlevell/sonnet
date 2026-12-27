@@ -1319,6 +1319,14 @@ With the three Lyrics styles and transparent edge fading, the eight-second
 idle widget fixture measured 6,884 KiB for the daemon and 463,616 KiB for
 QuickShell. Both recorded 0.00% CPU.
 
+The expressive widget redesign passed the Wayland library, drop, resize, undo,
+removal, and persistence fixture. An eight-second collapsed sample with Clock,
+Music Player, and Lyrics placed measured 6,476 KiB for the daemon and
+444,772 KiB for QuickShell. Both recorded 0.00% CPU. All six redesigned cards
+were also rendered in light and dark palettes at default, portrait, and wide
+sizes with fixture weather, load, memory, MPRIS, and spectrum data. The MPRIS
+fixture received a Pause action from the Music Player widget.
+
 The desktop visualizer was measured on the laptop display with default Bars
 settings at 1600 × 320 and a 60 FPS cap. The active sample ran for eight
 seconds with changing tones through the real PipeWire monitor. The silent

@@ -549,13 +549,15 @@ after reload. A failed reload restores the previous file and settings.
 
 Widget Editor uses the island's existing shape and content transitions. The
 scrollable library scales the actual widget components at their default
-desktop size. The clock has a transparent background. Other cards use the
-island's pywal background. Material 3 Expressive-inspired details include
-stacked two-tone clock numerals with a soft shadow and capsule
-charts and media controls. Desktop cards and drag previews render the same
-components at their saved dimensions. The card scales its contents with the
-available space and reflows the weather, load, and media layouts for different
-aspect ratios. The clock sizes and renders its digits at the card's actual
+desktop size. Desktop cards and drag previews render the same components at
+their saved dimensions. Weather, Calendar, System Monitor, Memory, Music
+Player, and Visualizer use Sonnet's display and body fonts over the island's
+pywal background. Each combines its own wallpaper swatch with responsive
+layouts and Material 3 Expressive-inspired shapes. Weather changes, calendar
+rollovers, system readings, and media state drive short animations using the
+shared motion settings. The widget visualizer draws centered bars from the
+existing shared spectrum. Reduced motion removes the travel and shape changes.
+The transparent clock renders its digits at the card's actual
 dimensions to keep them sharp. A Bottom-layer surface per used output keeps
 the cards behind applications in both modes. In edit mode, the canvas takes
 pointer input at exposed widget bounds and requests keyboard focus on demand.
