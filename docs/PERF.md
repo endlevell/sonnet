@@ -1472,3 +1472,8 @@ The horizontal carousel fixture checked single-app sizing, a six-app scroll
 range, keyboard selection, app removal, and the custom menu handoff. In the
 ten-second collapsed sample, the daemon used 7,260 KiB RSS and QuickShell
 used 161,112 KiB RSS. Both measured 0.0% CPU.
+
+After restoring the tray heading and app descriptions, the fixture checked
+that the title and description render with one app and that the carousel
+still fits four tiles. A ten-second collapsed sample measured 7,300 KiB RSS
+for the daemon and 165,972 KiB for QuickShell, with 0.0% CPU for both.

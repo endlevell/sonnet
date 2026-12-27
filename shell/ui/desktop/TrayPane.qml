@@ -13,13 +13,20 @@ FocusScope {
     signal done()
 
     readonly property int visibleApps: Math.min(apps.count, Tokens.trayVisibleApps)
+    readonly property bool hasDescriptions: trayItems.values.some(app => root.appDescription(app).length > 0)
+    readonly property real appHeight: Tokens.trayAppHeight + (hasDescriptions ? Tokens.trayDescriptionSpace : 0)
     readonly property real preferredWidth: menu.retained ? Tokens.trayMenuWidth : visibleApps === 0 ? Tokens.trayEmptyWidth
         : Tokens.controlInset * 2 + visibleApps * Tokens.trayAppWidth + (visibleApps - 1) * Tokens.trayAppGap
     readonly property real preferredHeight: menu.retained
         ? Math.min(Tokens.trayHeight, Tokens.trayHeaderSpace + Math.max(Tokens.trayAction, menu.actionsHeight))
-        : Tokens.trayCarouselHeight
+        : Tokens.trayHeaderSpace + (visibleApps === 0 ? Tokens.trayAction : appHeight)
 
     function back(): bool { return menu.back(); }
+    function appDescription(app: SystemTrayItem): string {
+        const description = app?.tooltipDescription || "";
+        if (description && description !== (app.title || app.tooltipTitle || app.id)) return description;
+        return app?.status === Status.NeedsAttention ? "Needs attention" : "";
+    }
 
     Component.onCompleted: apps.forceActiveFocus()
 
@@ -31,7 +38,22 @@ FocusScope {
         enabled: !menu.selected
 
         Text {
-            anchors.fill: parent
+            id: heading
+            width: parent.width
+            height: Tokens.trayAction
+            text: "System tray"
+            textFormat: Text.PlainText
+            color: Theme.fg
+            font.family: Tokens.fontDisplay
+            font.pixelSize: Tokens.controlTimeFont
+            font.weight: Font.Bold
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            Accessible.role: Accessible.Heading
+        }
+
+        Text {
+            anchors.fill: apps
             visible: apps.count === 0
             text: "No tray apps are running"
             color: Theme.fgDim
@@ -45,7 +67,11 @@ FocusScope {
         ListView {
             id: apps
             objectName: "systemTrayApps"
-            anchors.fill: parent
+            anchors.top: heading.bottom
+            anchors.topMargin: Tokens.controlGap
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
             model: root.trayItems
             orientation: ListView.Horizontal
             spacing: Tokens.trayAppGap
@@ -111,16 +137,17 @@ FocusScope {
                 required property SystemTrayItem modelData
                 readonly property bool attention: modelData?.status === Status.NeedsAttention
                 readonly property bool indicated: hovered || highlighted || visualFocus
+                readonly property string description: root.appDescription(modelData)
 
                 width: Math.min(Tokens.trayAppWidth, apps.width)
-                height: Tokens.trayAppHeight
+                height: root.appHeight
                 leftPadding: 0
                 rightPadding: 0
                 text: modelData?.title || modelData?.tooltipTitle || modelData?.id || "Tray app"
                 reducedMotion: root.reducedMotion
                 highlighted: apps.activeFocus && apps.currentIndex === index
                 Accessible.name: text
-                Accessible.description: modelData?.tooltipDescription || (attention ? "Needs attention" : "")
+                Accessible.description: description
                 background: null
 
                 function contextMenu(): void {
@@ -189,6 +216,19 @@ FocusScope {
                         font.weight: Font.DemiBold
                         textFormat: Text.PlainText
                         horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        Accessible.ignored: true
+                    }
+                    Text {
+                        width: parent.width
+                        visible: text.length > 0
+                        text: tile.description
+                        color: Theme.fgDim
+                        font.family: Tokens.fontFamily
+                        font.pixelSize: Tokens.fontCaption
+                        textFormat: Text.PlainText
+                        horizontalAlignment: Text.AlignHCenter
+                        maximumLineCount: 1
                         elide: Text.ElideRight
                         Accessible.ignored: true
                     }
