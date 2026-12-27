@@ -141,7 +141,7 @@ IslandPane {
                 required property QsMenuHandle handle
                 property string heading: ""
                 property bool topLevel: !heading
-                readonly property real actionsHeight: actions.contentHeight
+                readonly property real actionsHeight: actions.count > 0 ? actions.contentHeight : emptyState.implicitHeight
 
                 function focusActions(): void {
                     if (actions.count) actions.forceActiveFocus();
@@ -282,6 +282,7 @@ IslandPane {
                 }
 
                 Column {
+                    id: emptyState
                     anchors.centerIn: parent
                     width: parent.width
                     spacing: Tokens.controlGap

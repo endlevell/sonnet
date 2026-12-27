@@ -1461,3 +1461,9 @@ surface. It releases its entries on close and adds no polling.
 Over ten seconds with the island collapsed, the release daemon used 7,240 KiB
 RSS and QuickShell used 158,984 KiB RSS. Both measured 0.0% CPU. QuickShell
 recorded zero context switches.
+
+The tray row redesign was rendered in light and dark palettes. The fixture
+verified that the one-app viewport exactly matches the row height and returns
+to that height when a second app exits. A ten-second collapsed sample used
+7,284 KiB RSS for the daemon and 176,716 KiB for QuickShell, with 0.0% CPU
+for both and zero QuickShell context switches.

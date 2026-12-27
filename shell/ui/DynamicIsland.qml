@@ -116,7 +116,7 @@ T.Control {
     readonly property real controlTargetHeight: Tokens.islandPageFooter + (islandPage === 2 ? mediaContent.height
         : islandPage === defaultIslandPage ? (controlContent.loadedItem?.preferredPageHeight ?? Tokens.controlPageHeight)
         : Tokens.controlPageHeight)
-    readonly property real trayTargetHeight: trayContent.loadedItem?.preferredHeight ?? Tokens.trayMinHeight
+    readonly property real trayTargetHeight: trayContent.loadedItem?.preferredHeight ?? Tokens.trayHeaderSpace + Tokens.trayRow
     readonly property real wallpaperTargetHeight: (wallpaperSnapshot.total ? Tokens.wallpaperBaseHeight : Tokens.wallpaperEmptyHeight)
         + (wallpaperSnapshot.error ? Tokens.wallpaperStatusHeight : 0)
     readonly property real launcherTargetHeight: Tokens.launcherSearchHeight + Tokens.launcherRowInset * 2

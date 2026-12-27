@@ -342,11 +342,12 @@ QtObject {
     readonly property int desktopTile: grid * 8
     readonly property int trayWidth: grid * 84
     readonly property int trayHeight: grid * 71 + Math.max(0, fontBody - grid * 3) * 3
-    readonly property int trayRow: Math.max(grid * 11, 2 * fontBody + grid * 4)
+    readonly property int trayRow: Math.max(grid * 13, 2 * fontBody + grid * 5)
     readonly property int trayAction: Math.max(grid * 8, fontBody + grid * 4)
     readonly property int trayIconTile: grid * 7
+    readonly property int trayAppIconTile: grid * 9
+    readonly property int trayAppIcon: grid * 6
     readonly property int trayHeaderSpace: controlInset * 2 + trayAction + controlGap
-    readonly property int trayMinHeight: trayHeaderSpace + trayRow * 2 + spacing
     readonly property int desktopMedia: grid * 13
     readonly property int feedbackMargin: spacing * 4
     readonly property int osdWidth: Math.max(grid * 50, fontBody * 12)
