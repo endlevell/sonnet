@@ -42,7 +42,7 @@ snapshot.
 | daemon | subscribe | [options] → snapshot; handled per connection |
 | daemon | run | [source, name, script_args] → Lua return value |
 | daemon | reload | [] → rerun config/init.lua in a fresh runtime |
-| island | get, set, toggle, glance, wallpaper-success, widgets, widget-stats | `widgets` toggles Widget Editor. `widget-stats` returns system load and memory. `set` accepts any registered island state. |
+| island | get, set, toggle, glance, wallpaper-success, widgets, widget-stats, tray | `widgets` toggles Widget Editor. `widget-stats` returns system load and memory. `tray` toggles the system tray. `set` accepts any registered island state. |
 | theme | get, reload | [] → semantic palette and `wallpaperSwatches` from pywal |
 | capture | toggle, windows, save | [], [request ID], [source object, request ID] → null |
 | lock | start, preview, preview-test | [] → `{"requested":true}` after dispatch to a connected renderer |

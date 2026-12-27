@@ -219,8 +219,13 @@ address. It releases a matching Mako owner only after Sonnet queues for the
 name, using a stable process handle and checking the owner's Wayland socket.
 
 The desktop pane reads workspaces, MPRIS players, and status notifier items
-through QuickShell's native models. It is loaded on demand. When a monitor's
-active workspace changes, the idle island briefly shows a group of up to three
+through QuickShell's native models. It is loaded on demand. Super+K opens the
+standalone tray mode using the island's normal shape and content transitions.
+The tray lists registered StatusNotifierItems and sizes the island to its
+visible rows up to a scrollable limit. Both tray views render app-exported
+DBusMenu entries in a shared themed pane. It forwards actions to QuickShell,
+preserves menu states and submenus, and releases menu handles on close.
+When a monitor's active workspace changes, the idle island briefly shows a group of up to three
 workspaces from that monitor. The active workspace gets a pill. The workspace
 change event and the on-demand compositor query use IDs across monitors with
 identical workspace names.

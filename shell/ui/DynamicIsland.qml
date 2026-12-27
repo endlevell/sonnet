@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Templates as T
+import Quickshell
 import Quickshell.Services.Mpris
+import Quickshell.Services.SystemTray
 import "../core"
 import "capture"
 import "clipboard"
@@ -20,6 +22,8 @@ T.Control {
     readonly property int defaultIslandPage: 1
     property int islandPage: defaultIslandPage
     property bool desktopTools: false
+    property bool tray: false
+    readonly property ObjectModel trayItems: SystemTray.items
     property bool overview: false
     property bool widgets: false
     property var widgetSession: null
@@ -92,16 +96,16 @@ T.Control {
     readonly property real mediaGlanceWidth: Math.min(widthLimit, Tokens.mediaGlanceWidth)
     property bool onboardingCompact: false
     readonly property string mode: onboardingCompact || captureFrame ? "compact" : widgets ? "widgets" : overview ? "overview" : picker ? "picker" : powerMenu ? "power-menu" : controlCenter ? "control-center"
-        : desktopTools ? "desktop" : wallpaper ? "wallpaper" : clipboard ? "clipboard" : screenshot ? "screenshot" : launchFeedback ? "launch-progress" : launcher ? "launcher"
+        : tray ? "tray" : desktopTools ? "desktop" : wallpaper ? "wallpaper" : clipboard ? "clipboard" : screenshot ? "screenshot" : launchFeedback ? "launch-progress" : launcher ? "launcher"
         : notificationSnapshot ? "notification" : workspaceFeedback ? "workspaces"
         : mediaGlanceEnabled && playingPlayer && !wallpaperPickActive ? "media-glance" : "compact"
-    readonly property bool interactivePane: !onboardingCompact && (mode === "launcher" || wallpaper || controlCenter || powerMenu || screenshot || clipboard || desktopTools || picker || overview || widgets)
+    readonly property bool interactivePane: !onboardingCompact && (mode === "launcher" || wallpaper || controlCenter || powerMenu || screenshot || clipboard || desktopTools || tray || picker || overview || widgets)
     readonly property alias currentRadius: body.radius
     readonly property bool shapeMoving: widthSpring.moving || heightSpring.moving || radiusSpring.moving
     readonly property bool transitioning: shapeMoving || retract.running
         || compact.transitioning || playbackContent.transitioning || launcherContent.transitioning || wallpaperContent.transitioning
         || launchProgress.transitioning || desktopContent.transitioning || pickerContent.transitioning || overviewContent.transitioning || workspaceContent.transitioning || mediaContent.transitioning || dashboardContent.transitioning || pageFooter.transitioning
-        || clipboardContent.transitioning || captureContent.transitioning || controlContent.transitioning || powerContent.transitioning || notificationContent.transitioning || widgetsContent.transitioning
+        || clipboardContent.transitioning || trayContent.transitioning || captureContent.transitioning || controlContent.transitioning || powerContent.transitioning || notificationContent.transitioning || widgetsContent.transitioning
     readonly property bool effectsActive: contentPlane.layer.enabled
     readonly property bool launcherLoaded: launcherContent.loaded
     readonly property bool launchProgressLoaded: launchProgress.loaded
@@ -112,6 +116,7 @@ T.Control {
     readonly property real controlTargetHeight: Tokens.islandPageFooter + (islandPage === 2 ? mediaContent.height
         : islandPage === defaultIslandPage ? (controlContent.loadedItem?.preferredPageHeight ?? Tokens.controlPageHeight)
         : Tokens.controlPageHeight)
+    readonly property real trayTargetHeight: trayContent.loadedItem?.preferredHeight ?? Tokens.trayMinHeight
     readonly property real wallpaperTargetHeight: (wallpaperSnapshot.total ? Tokens.wallpaperBaseHeight : Tokens.wallpaperEmptyHeight)
         + (wallpaperSnapshot.error ? Tokens.wallpaperStatusHeight : 0)
     readonly property real launcherTargetHeight: Tokens.launcherSearchHeight + Tokens.launcherRowInset * 2
@@ -148,6 +153,7 @@ T.Control {
         : shapeMode === "power-menu" ? Tokens.powerWidth
         : shapeMode === "control-center" ? Tokens.controlWidth
         : shapeMode === "desktop" ? Tokens.desktopWidth
+        : shapeMode === "tray" ? Tokens.trayWidth
         : shapeMode === "clipboard" ? Tokens.clipboardWidth
         : shapeMode === "screenshot" ? Tokens.captureWidth
         : shapeMode === "wallpaper" ? Tokens.wallpaperWidth
@@ -162,6 +168,7 @@ T.Control {
         : shapeMode === "power-menu" ? powerTargetHeight
         : shapeMode === "control-center" ? controlTargetHeight
         : shapeMode === "desktop" ? Tokens.desktopHeight
+        : shapeMode === "tray" ? trayTargetHeight
         : shapeMode === "clipboard" ? Tokens.clipboardHeight
         : shapeMode === "screenshot" ? Tokens.captureTileHeight + Tokens.captureInset * 2
             + (captureError ? Tokens.captureStatusHeight : 0)
@@ -180,7 +187,7 @@ T.Control {
     focus: true
     Accessible.role: interactivePane || mode === "launch-progress" ? Accessible.Pane : Accessible.Button
     Accessible.name: mode === "launch-progress" ? "Opening app" : powerMenu ? "Power menu" : controlCenter ? islandPages[islandPage]
-        : widgets ? "Widget library" : overview ? "Workspace overview" : desktopTools ? "Desktop tools" : wallpaper ? "Wallpaper picker" : clipboard ? "Clipboard history" : launcher ? "Application launcher"
+        : widgets ? "Widget library" : overview ? "Workspace overview" : tray ? "System tray" : desktopTools ? "Desktop tools" : wallpaper ? "Wallpaper picker" : clipboard ? "Clipboard history" : launcher ? "Application launcher"
         : mode === "notification" ? "Dismiss notification"
         : "Open Sonnet island"
     Accessible.description: mode === "notification" ? notificationSnapshot.title + ". " + notificationSnapshot.body
@@ -229,6 +236,8 @@ T.Control {
             bannerDismissRequested(notificationSnapshot.id);
             return;
         }
+        if (tray && trayContent.loadedItem?.back()) return;
+        if (desktopTools && desktopContent.loadedItem?.back()) return;
         if (controlCenter && islandPage === defaultIslandPage && controlContent.loadedItem?.detailOpen) controlContent.loadedItem.back();
         else if (powerMenu) powerCancelRequested();
         else collapseRequested();
@@ -593,11 +602,38 @@ T.Control {
             height: Tokens.desktopHeight
             anchors.horizontalCenter: parent.horizontalCenter
             sourceComponent: Item {
+                function back(): bool { return desktopTrayMenu.back(); }
                 DesktopPane {
                     anchors.fill: parent
                     anchors.margins: Tokens.islandInset
                     outputName: root.outputName
+                    trayItems: root.trayItems
+                    opacity: 1 - desktopTrayMenu.opacity
+                    visible: opacity > 0
+                    enabled: !desktopTrayMenu.selected
+                    onTrayMenuRequested: (app, origin) => desktopTrayMenu.showFor(app, origin)
                 }
+                TrayMenu {
+                    id: desktopTrayMenu
+                    anchors.fill: parent
+                    anchors.margins: Tokens.islandInset
+                    reducedMotion: root.reducedMotion
+                    onActionInvoked: root.collapseRequested()
+                }
+            }
+        }
+        IslandContent {
+            id: trayContent
+            showPane: root.mode === "tray"
+            effects: root.paneEffects
+            width: root.width
+            textureWidth: Tokens.trayWidth
+            height: root.trayTargetHeight
+            anchors.horizontalCenter: parent.horizontalCenter
+            sourceComponent: TrayPane {
+                reducedMotion: root.reducedMotion
+                trayItems: root.trayItems
+                onDone: root.collapseRequested()
             }
         }
         IslandContent {

@@ -198,6 +198,13 @@ ShellRoot {
 
     GlobalShortcut {
         appid: "sonnet"
+        name: "tray"
+        description: "Toggle Sonnet system tray"
+        onPressed: if (!sessionLock.active && !onboarding.active) Daemon.call("island", "tray", [])
+    }
+
+    GlobalShortcut {
+        appid: "sonnet"
         name: "launcher"
         description: "Toggle Sonnet application launcher"
         onPressed: Daemon.call("launcher", "toggle", [])
@@ -490,6 +497,7 @@ ShellRoot {
                 }
                 onOverviewTransitionChanged: if (!overviewTransition) Qt.callLater(shell.releaseOverviewOutput)
                 desktopTools: Daemon.islandState === "desktop"
+                tray: Daemon.islandState === "tray"
                 picker: Daemon.islandState === "picker" && !!Daemon.picker && !sessionLock.active
                 pickerSnapshot: Daemon.picker
                 pickerHeightLimit: islandSurface.height - Tokens.windowPadding * 2

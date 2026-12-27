@@ -1449,3 +1449,15 @@ clearing requires confirmation, and the view unloads on Back.
 Each sample ran for 10 seconds with the release daemon and QuickShell software
 rendering. Both processes recorded zero context switches in the collapsed
 sample. History uses the existing notification change event and adds no polling.
+
+## System tray
+
+An offscreen QuickShell fixture on a private session bus registered two
+StatusNotifierItems and exercised the tray morph, compact sizing, app
+activation, and DBusMenu actions, including checkmarks, disabled items,
+separators, and a nested radio menu. The menu uses the existing island
+surface. It releases its entries on close and adds no polling.
+
+Over ten seconds with the island collapsed, the release daemon used 7,240 KiB
+RSS and QuickShell used 158,984 KiB RSS. Both measured 0.0% CPU. QuickShell
+recorded zero context switches.

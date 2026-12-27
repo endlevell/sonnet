@@ -143,9 +143,9 @@ QtObject {
     readonly property int widgetClockShadowOffset: grid
     readonly property string widgetNumberFont: Qt.fontFamilies().includes("NotoSans Nerd Font")
         ? "NotoSans Nerd Font" : fontDisplay
-    readonly property int islandMaxWidth: Math.max(islandCompactWidth, notificationWidth, launcherWidth,
+    readonly property int islandMaxWidth: Math.max(islandCompactWidth, notificationWidth, launcherWidth, trayWidth,
         wallpaperWidth, controlWidth, powerWidth, clipboardWidth, mediaGlanceWidth, widgetEditorWidth)
-    readonly property int islandMaxHeight: Math.max(islandCompactHeight, notificationHeight, launcherHeight,
+    readonly property int islandMaxHeight: Math.max(islandCompactHeight, notificationHeight, launcherHeight, trayHeight,
         wallpaperHeight, controlPageHeight + islandPageFooter, clipboardHeight, powerBaseHeight + powerStatusHeight, mediaGlanceHeight, widgetEditorHeight)
     readonly property int wallpaperBaseHeight: wallpaperCarouselHeight
     readonly property int wallpaperHeight: wallpaperBaseHeight + wallpaperStatusHeight
@@ -340,6 +340,13 @@ QtObject {
     readonly property int desktopWidth: grid * 95
     readonly property int desktopHeight: grid * 45
     readonly property int desktopTile: grid * 8
+    readonly property int trayWidth: grid * 84
+    readonly property int trayHeight: grid * 71 + Math.max(0, fontBody - grid * 3) * 3
+    readonly property int trayRow: Math.max(grid * 11, 2 * fontBody + grid * 4)
+    readonly property int trayAction: Math.max(grid * 8, fontBody + grid * 4)
+    readonly property int trayIconTile: grid * 7
+    readonly property int trayHeaderSpace: controlInset * 2 + trayAction + controlGap
+    readonly property int trayMinHeight: trayHeaderSpace + trayRow * 2 + spacing
     readonly property int desktopMedia: grid * 13
     readonly property int feedbackMargin: spacing * 4
     readonly property int osdWidth: Math.max(grid * 50, fontBody * 12)

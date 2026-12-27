@@ -63,6 +63,7 @@ These are the defaults installed by the Sonnet profile.
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>W</kbd> | Wallpaper picker |
 | <kbd>Super</kbd> + <kbd>W</kbd> | Workspace overview |
 | <kbd>Super</kbd> + <kbd>X</kbd> | Dock editor |
+| <kbd>Super</kbd> + <kbd>K</kbd> | System tray |
 | <kbd>Super</kbd> + <kbd>N</kbd> | Desktop widget editor |
 | <kbd>Super</kbd> + <kbd>V</kbd> | Clipboard history |
 | <kbd>Super</kbd> + <kbd>P</kbd> / <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Screenshot chooser / direct area capture |

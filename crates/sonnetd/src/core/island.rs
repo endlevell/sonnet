@@ -18,6 +18,7 @@ pub enum IslandState {
     Screenshot,
     Clipboard,
     Desktop,
+    Tray,
     Picker,
     Overview,
     Widgets,
@@ -28,7 +29,7 @@ pub enum IslandState {
 }
 impl IslandState {
     /// States accepted by IPC and the command-line interface.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Hidden,
         Self::Collapsed,
         Self::Launcher,
@@ -36,6 +37,7 @@ impl IslandState {
         Self::Screenshot,
         Self::Clipboard,
         Self::Desktop,
+        Self::Tray,
         Self::Picker,
         Self::Overview,
         Self::Widgets,
@@ -50,6 +52,7 @@ impl IslandState {
             Self::Launcher => "launcher",
             Self::Clipboard => "clipboard",
             Self::Desktop => "desktop",
+            Self::Tray => "tray",
             Self::Picker => "picker",
             Self::Overview => "overview",
             Self::Widgets => "widgets",

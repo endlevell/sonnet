@@ -35,14 +35,18 @@ impl Handler for IslandHandler {
                 arity(args, 0)?;
                 self.service.toggle();
             }
-            "widgets" => {
+            "widgets" | "tray" => {
                 arity(args, 0)?;
-                self.service
-                    .set(if self.service.get() == IslandState::Widgets {
-                        IslandState::Collapsed
-                    } else {
-                        IslandState::Widgets
-                    });
+                let pane = if name == "tray" {
+                    IslandState::Tray
+                } else {
+                    IslandState::Widgets
+                };
+                self.service.set(if self.service.get() == pane {
+                    IslandState::Collapsed
+                } else {
+                    pane
+                });
             }
             "set" => {
                 arity(args, 1)?;
@@ -63,6 +67,7 @@ impl Handler for IslandHandler {
             "toggle",
             "wallpaper-success",
             "widgets",
+            "tray",
             "widget-stats",
         ]
         .map(String::from)

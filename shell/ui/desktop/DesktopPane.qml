@@ -11,6 +11,8 @@ import "../../core"
 ColumnLayout {
     id: root
     property string outputName: ""
+    required property ObjectModel trayItems
+    signal trayMenuRequested(SystemTrayItem app, Item origin)
     readonly property MprisPlayer player: Mpris.players.values.find(entry => entry.isPlaying)
         ?? Mpris.players.values[0] ?? null
     readonly property var workspaces: Hyprland.workspaces.values.filter(space =>
@@ -126,7 +128,7 @@ ColumnLayout {
         Label {
             text: "No tray items"
             color: Theme.fgDim
-            visible: SystemTray.items.values.length === 0
+            visible: root.trayItems.values.length === 0
             height: parent.height
         }
 
@@ -134,7 +136,7 @@ ColumnLayout {
             id: trayRow
             spacing: Tokens.spacing
             Repeater {
-                model: SystemTray.items
+                model: root.trayItems
                 delegate: Tile {
                     id: trayButton
                     required property SystemTrayItem modelData
@@ -145,8 +147,7 @@ ColumnLayout {
                         implicitSize: Tokens.iconSize
                     }
                     function openMenu(): void {
-                        const point = mapToItem(null, 0, height);
-                        modelData.display(root.QsWindow.window, Math.round(point.x), Math.round(point.y));
+                        root.trayMenuRequested(modelData, trayButton);
                     }
                     onClicked: {
                         if (modelData.onlyMenu && modelData.hasMenu) openMenu();
@@ -154,7 +155,6 @@ ColumnLayout {
                     }
                     TapHandler {
                         acceptedButtons: Qt.RightButton
-                        enabled: trayButton.modelData.hasMenu
                         onTapped: trayButton.openMenu()
                     }
                     TapHandler {

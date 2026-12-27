@@ -41,6 +41,7 @@ the native `launcher` IPC target is reserved like `daemon`, `island` and `theme`
 
 `sonnet.island.set("overview")` opens the Super+W workspace overview on the focused monitor.
 `sonnet.island.set("widgets")` opens the Super+N Widget Editor.
+`sonnet.island.set("tray")` opens the same system tray as Super+K.
 
 `sonnet.island.set("control-center")` opens the expanded island on Control Center, as clicking the island or pressing Super+T does. The old `expanded` value is accepted as an alias.
 `sonnet.on("control.changed", fn)` receives [the control snapshot](PROTOCOL.md#control-center-additive-v1-targetevent).

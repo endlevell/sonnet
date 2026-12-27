@@ -22,6 +22,10 @@ local desktop_tools_shortcut = "SUPER + SHIFT + M"
 hl.unbind(desktop_tools_shortcut)
 hl.bind(desktop_tools_shortcut, hl.dsp.global("sonnet:desktop-tools"), { description = "Open Sonnet desktop tools" })
 
+local tray_shortcut = "SUPER + K"
+hl.unbind(tray_shortcut)
+hl.bind(tray_shortcut, hl.dsp.global("sonnet:tray"), { description = "Open Sonnet system tray" })
+
 hl.bind("Caps_Lock", hl.dsp.global("sonnet:caps-lock-feedback"), {
     description = "Show Caps Lock state",
     ignore_mods = true,

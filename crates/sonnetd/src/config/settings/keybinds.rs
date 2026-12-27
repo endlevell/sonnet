@@ -15,6 +15,7 @@ enum Action {
     Settings,
     Screenshot,
     Clipboard,
+    Tray,
     CloseWindow,
     ToggleFloating,
     ToggleFullscreen,
@@ -30,6 +31,7 @@ const ACTIONS: &[(Action, &str)] = &[
     (Action::Settings, "Open Sonnet Settings"),
     (Action::Screenshot, "Open screenshot tools"),
     (Action::Clipboard, "Open clipboard history"),
+    (Action::Tray, "Open system tray"),
     (Action::CloseWindow, "Close active window"),
     (Action::ToggleFloating, "Toggle floating"),
     (Action::ToggleFullscreen, "Toggle fullscreen"),
@@ -169,6 +171,7 @@ pub(super) fn source(overrides: Option<&Value>) -> String {
             Action::Settings => "hl.dsp.global(\"sonnet:settings\")".into(),
             Action::Screenshot => "hl.dsp.global(\"sonnet:capture\")".into(),
             Action::Clipboard => "hl.dsp.global(\"sonnet:clipboard\")".into(),
+            Action::Tray => "hl.dsp.global(\"sonnet:tray\")".into(),
             Action::CloseWindow => "hl.dsp.window.close()".into(),
             Action::ToggleFloating => "hl.dsp.window.float({ action = \"toggle\" })".into(),
             Action::ToggleFullscreen => {
